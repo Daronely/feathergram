@@ -53,7 +53,7 @@ try {
     await p.click("#list .row:visible");
     await fits();
     await p.fill("#draft", "<b>Plain text</b>");
-    await p.click("#composer button");
+    await p.click("#send");
     assert.equal(await p.locator(".bubble").count(), 4);
     assert.equal(await p.locator(".bubble b").count(), 0);
     await p.click("#back");
@@ -85,6 +85,30 @@ try {
       assert.equal(await p.evaluate(() => document.activeElement.id), "draft");
       assert.ok((await gap()) < 3);
       await p.setViewportSize({ width, height: 667 });
+      await p.click("#smile");
+      await p.click("#emojis button:first-child");
+      assert.equal(await p.inputValue("#draft"), "😂");
+      await p.click("#smile");
+      await p.setInputFiles("#picker", "scenery/lake.jpg");
+      await p.waitForSelector("#tray");
+      await p.click("#remove");
+      await p.setInputFiles("#picker", "scenery/coffee.jpg");
+      await p.waitForSelector("#tray");
+      await p.click("#send");
+      await p.waitForSelector("#messages .out .photo img");
+      await p.click("#messages .out .photo");
+      await p.waitForSelector("#viewer");
+      await p.click("#dismiss");
+      await p.click("#back");
+      await p.click("[data-tab=settings]");
+      await p.fill("#intensity", "20");
+      await p.click("[data-theme=peach].choice");
+      await p.click("#edit");
+      await p.fill("#first", "River");
+      await p.setInputFiles("#portrait", "scenery/lake.jpg");
+      await p.waitForSelector('#editFace img[src^="blob:"]');
+      await p.click("#save");
+      await p.waitForSelector("#profile", { state: "hidden" });
       await p.evaluate(() => navigator.serviceWorker.ready);
       await p.context().setOffline(true);
       await p.reload();
@@ -93,8 +117,12 @@ try {
       assert.ok(
         (await p.locator("#messages").innerText()).includes("Stay here"),
       );
-      await p.context().setOffline(false);
+      await p.waitForSelector("#messages .out .photo img");
       await p.click("#back");
+      await p.waitForSelector('#myPhoto img[src^="blob:"]');
+      assert.equal(await p.locator("#myName").textContent(), "River Parker");
+      assert.equal(await p.inputValue("#intensity"), "20");
+      await p.context().setOffline(false);
     }
     await p.click("[data-tab=settings]");
     await p.click("#logout");

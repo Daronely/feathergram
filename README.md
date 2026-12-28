@@ -11,7 +11,7 @@ The app configuration is in localStorage. The mtcute session and peer data use I
 
 ## Scope
 - Load dialogs in groups of 20 and search loaded names. Fetch 25 messages when opening a conversation, with manual history paging up to about 150 visible messages.
-- Send text and handle incoming messages while connected. No automatic media downloads. No secret chats, attachment viewer, notifications or full unread synchronization. The interface does not mark conversations read.
+- Send text and single photos with an optional caption. Tap received photos to download them. Self-destructing photos, general file attachments, secret chats, notifications and full unread synchronization are unsupported. The interface does not mark conversations read.
 - The static host distributes code. The browser connects directly to Telegram via mtcute WebSockets by default. A blocked phone network can prevent this. The optional Worker relays encrypted frames. It can observe connection metadata.
 - Tested with Chromium and Playwright WebKit at 320, 375 and 1280 pixels. The smoke test intercepts the WebSocket constructor before login. Real account access, iOS hardware and Cloudflare deployment still need validation.
 
@@ -23,7 +23,7 @@ Upload apple-touch-icon.png and the assets directory first, then index.html and 
 ## Optional Cloudflare Worker
 1. In Workers & Pages create a Worker and open Edit code. Replace the starter code with [worker.js](worker.js).
 2. Under Settings → Variables and Secrets add a text variable named APP_ORIGIN containing your exact HTTPS origin without a trailing slash. For the initial deployment use `https://feather.jx3.ir`. Deploy.
-3. On the welcome screen open **Connection settings**. Enter the Worker hostname only, for example `example.account.workers.dev`, then **Save connection**. Clear it and save to restore direct mode. No rebuild is needed.
+3. On the welcome screen open **Connection settings**. Enable **Use a WebSocket proxy** and enter the Worker hostname only, for example `example.account.workers.dev`, then **Save connection**. Switch the proxy off and save to restore direct mode. Test connection checks a WebSocket handshake only. Raw SOCKS5 and MTProxy are not supported by this browser client. No rebuild is needed.
 4. A normal HTTP request should return 403. Test the WebSocket upgrade from your app with a test account. This Worker only allows the five configured Telegram data centers. Origin checks are not authentication. Configure traffic limits and monitor usage. Do not log frames or session details.
 
 ## Interface and storage
@@ -33,3 +33,13 @@ Ionic Core provides iOS switches and Lucide provides icons. Small sample portrai
 The service worker caches the interface after the first successful load. Telegram client code and WebAssembly download on demand. The worker only serves known static files and never caches API requests. A browser may evict storage. Live account access requires a network connection. Enter sends text by default. Shift+Enter inserts a newline. Change this in Settings.
 
 For an additional browser check, install Playwright WebKit with `npx playwright-core install webkit` and run `WEBKIT=1 npm test` on a system with its runtime dependencies.
+
+## Photos and personalization
+
+Tap the square avatar to edit the name or choose a replacement profile photo. In demo mode all changes stay local. While signed in, Save updates your actual Telegram profile. Photo and name updates use separate Telegram requests. Review the square crop before saving.
+
+Select a photo with the image button, check its preview, optionally add text, then tap Send. Supported browser-decodable still photos up to 20 MB are flattened to JPEG with a maximum dimension of 1280 pixels, or a 640-pixel square for portraits. The demo keeps photo bytes in IndexedDB and profile names in localStorage. Clearing demo history also resets the demo profile. In Settings adjust the motion slider or choose a chat background. The emoji picker uses the platform emoji font.
+
+The welcome screen links to [official Telegram Web](https://web.telegram.org/) as an independent alternative. Its session does not transfer to Feathergram. See [Telegram API registration](https://core.telegram.org/api/obtaining_api_id).
+
+Demo scenery comes from Unsplash ([lake](https://images.unsplash.com/photo-1470770841072-f978cf4d019e), [outdoors](https://images.unsplash.com/photo-1552674605-db6ffd4facb5), [coffee](https://images.unsplash.com/photo-1442512595331-e89e73853f31), [road](https://images.unsplash.com/photo-1500530855697-b586d89ba3ee), [sunset](https://images.unsplash.com/photo-1470252649378-9c29740c9fa8)). It is bundled in the static build.

@@ -62,7 +62,13 @@
         <button hidden id="cancel">
           <i data-icon="RotateCcw"></i>Start over
         </button>
-        <button class="connection">
+        <a
+          id="official"
+          href="https://web.telegram.org/"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Open official Telegram Web <i data-icon="ArrowUpRight"></i></a
+        ><button class="connection">
           <i data-icon="SlidersHorizontal"></i>Connection settings
         </button>
         <small>Unofficial client · Use a trusted device</small>
@@ -71,6 +77,7 @@
     <main hidden>
       <aside>
         <header class="top">
+          <button id="myPhoto" aria-label="My profile"></button>
           <h2 id="title">Feathergram</h2>
           <span id="mode" hidden>Demo</span
           ><button aria-label="Choose a conversation" id="new">
@@ -100,11 +107,25 @@
           <p id="callNote">Demo call history · Tap a name to message</p>
         </div>
         <div class="content" id="settings" hidden>
+          <button id="edit" class="group">
+            <span id="profileFace"></span
+            ><span
+              ><strong id="myName"></strong><small>Edit profile</small></span
+            ><i data-icon="ChevronRight"></i>
+          </button>
           <section class="group">
             <button class="connection">
               <i data-icon="SlidersHorizontal"></i>Connection settings
             </button>
-            <ion-toggle mode="ios" id="motion">Reduce motion</ion-toggle>
+            <div class="tune">
+              <label for="intensity">Motion <output id="amount"></output></label
+              ><input id="intensity" type="range" min="0" max="100" step="5" />
+            </div>
+            <div class="themes" aria-label="Chat wallpaper">
+              <button data-theme="sky">Sky</button
+              ><button data-theme="peach">Peach</button
+              ><button data-theme="mint">Mint</button>
+            </div>
             <ion-toggle mode="ios" id="enterKey">Enter to send</ion-toggle>
           </section>
           <p id="storage">
@@ -144,7 +165,18 @@
         <button hidden id="jump" aria-label="Latest message">
           <i data-icon="ArrowDown"></i>
         </button>
+        <div id="tray" hidden>
+          <img alt="Attachment preview" id="thumb" /><span>Photo ready</span
+          ><button aria-label="Remove photo" id="remove">
+            <i data-icon="X"></i>
+          </button>
+        </div>
+        <div id="emojis" hidden></div>
         <form hidden id="composer">
+          <input id="picker" hidden type="file" accept="image/*" />
+          <button type="button" id="attach" aria-label="Attach photo">
+            <i data-icon="ImagePlus"></i>
+          </button>
           <textarea
             rows="1"
             dir="auto"
@@ -154,6 +186,8 @@
             maxlength="4096"
             autocomplete="off"
           ></textarea
+          ><button type="button" id="smile" aria-label="Emoji">
+            <i data-icon="Smile"></i></button
           ><button id="send" aria-label="Send" disabled>
             <i data-icon="ArrowUp"></i>
           </button>
@@ -173,19 +207,60 @@
             <i data-icon="X"></i>
           </button>
         </header>
-        <ion-toggle mode="ios" id="proxy">Use a Cloudflare Worker</ion-toggle>
+        <ion-toggle mode="ios" id="proxy">Use a WebSocket proxy</ion-toggle>
         <p id="explain">Connect directly to Telegram from this device.</p>
         <input
           hidden
           id="relay"
-          aria-label="Worker hostname"
+          aria-label="Proxy hostname"
           placeholder="name.account.workers.dev"
           autocapitalize="none"
           spellcheck="false"
-          pattern="[a-z0-9.\-]+\.workers\.dev"
+          autocomplete="off"
         />
+        <button type="button" id="probe">Test connection</button>
+        <p id="result" role="status"></p>
         <button class="primary">Save connection</button>
       </form>
+    </div>
+    <div id="profile" hidden class="veil">
+      <form
+        id="editor"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Edit profile"
+      >
+        <header>
+          <button type="button" id="discard">Cancel</button><b>Edit profile</b
+          ><button id="save">Save</button>
+        </header>
+        <button type="button" id="change">
+          <span id="editFace"></span>Change photo
+        </button>
+        <input hidden type="file" accept="image/*" id="portrait" />
+        <input
+          id="first"
+          placeholder="First name"
+          aria-label="First name"
+          maxlength="64"
+          required
+        />
+        <input
+          id="last"
+          placeholder="Last name"
+          aria-label="Last name"
+          maxlength="64"
+        />
+        <p id="scope"></p>
+      </form>
+    </div>
+    <div id="viewer" hidden class="veil" role="dialog" aria-label="Photo">
+      <img alt="Full photo" id="full" /><button
+        id="dismiss"
+        aria-label="Close photo"
+      >
+        <i data-icon="X"></i>
+      </button>
     </div>
     <div id="notice" role="alert" hidden></div>
     <script type="module" src="./app.js"></script>

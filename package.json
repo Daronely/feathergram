@@ -15,6 +15,7 @@
     "@ionic/core": "^7.8.6",
     "@mtcute/web": "^0.32.9",
     "core-js": "^3.52.0",
+    "idb-keyval": "^6.3.0",
     "lucide": "^0.468.0"
   },
   "devDependencies": {

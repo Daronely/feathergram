@@ -677,3 +677,601 @@ h3,
   animation: none !important;
   transition: none !important;
 }
+/* Translucent controls and iOS spacing */
+body {
+  --duration: 310ms;
+  --travel: 24px;
+  --ease: cubic-bezier(0.2, 0.8, 0.25, 1);
+  --glass: rgba(255, 255, 255, 0.7);
+  --edge: 1px solid #ffffffdf;
+  --shadow: 0 6px 24px #334e9012, 0 1px 3px #344c7010;
+  --accent: #116fee;
+  --sky:
+    radial-gradient(ellipse at 98% 20%, #c9ceff, transparent 58%),
+    radial-gradient(ellipse at 8% 72%, #a7ebed, transparent 52%),
+    linear-gradient(165deg, #c1e5ff, #f3eaff);
+}
+body[data-theme="peach"] {
+  --sky:
+    radial-gradient(ellipse at 90% 15%, #ffbda7, transparent 63%),
+    linear-gradient(140deg, #ffe9b7, #ffdce8 60%, #eacafa);
+}
+body[data-theme="mint"] {
+  --sky:
+    radial-gradient(ellipse at 85% 20%, #a8eac7, transparent 58%),
+    linear-gradient(160deg, #c3effe, #ecf9cc);
+}
+#official {
+  margin: 16px 0 0;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+}
+.signing #official {
+  display: none;
+}
+.hero {
+  height: 36vh;
+}
+aside {
+  background: linear-gradient(148deg, #e1f4ff, #f1f3ff 37%, #eaf9fa);
+}
+#myPhoto,
+#profileFace,
+#editFace {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 0;
+  flex: none;
+  color: white;
+  background: linear-gradient(145deg, #38bfff, #405af1);
+  box-shadow:
+    0 0 0 2px #ffffffda,
+    0 3px 8px #18355324;
+}
+#myPhoto {
+  width: 39px;
+  height: 39px;
+  min-width: 39px;
+  min-height: 39px;
+  border-radius: 14px;
+}
+#myPhoto img,
+#profileFace img,
+#editFace img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-height: 0;
+}
+.top {
+  padding: calc(12px + env(safe-area-inset-top)) 14px 10px 16px;
+  gap: 11px;
+}
+.top h2 {
+  font-size: clamp(21px, 6.4vw, 27px);
+  letter-spacing: -0.9px;
+}
+#mode {
+  background: #ffffffac;
+  font-size: 11px;
+  padding: 4px 7px;
+}
+#new,
+#back,
+#smile,
+#attach,
+#jump {
+  background: var(--glass);
+  border: var(--edge);
+  box-shadow: var(--shadow);
+  border-radius: 16px;
+}
+#new,
+#back {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  min-height: 42px;
+}
+#find {
+  border-radius: 15px;
+  box-shadow: var(--shadow);
+  background: var(--glass);
+  border: var(--edge);
+  margin: 1px 14px 11px;
+  padding: 2px 12px;
+}
+#inbox,
+#contacts,
+#calls {
+  border-radius: 24px;
+  margin: 0 9px;
+  background: #ffffffba;
+  border: var(--edge);
+  box-shadow: var(--shadow);
+}
+.row {
+  gap: 11px;
+  padding-left: 11px;
+}
+.face,
+.face img {
+  border-radius: 19px;
+}
+.face {
+  width: 53px;
+  height: 53px;
+  box-shadow: inset 0 0 0 1px #ffffff80;
+}
+.face img {
+  position: absolute;
+  inset: 0;
+}
+.summary {
+  padding-right: 11px;
+}
+.summary em {
+  font-size: 14px;
+}
+nav,
+#thread header,
+#composer,
+#editor,
+#network,
+#tray,
+#emojis {
+  background: var(--glass);
+  border: var(--edge);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(16px) saturate(155%);
+  backdrop-filter: blur(16px) saturate(155%);
+}
+nav {
+  margin: 9px 10px calc(9px + var(--safe));
+  padding: 4px;
+  border-radius: 26px;
+}
+nav button {
+  height: 50px;
+  border-radius: 21px;
+  transition:
+    background var(--duration) var(--ease),
+    color 0.2s;
+}
+nav [aria-current] {
+  background: #dcecff;
+}
+nav [aria-current] svg {
+  animation: pop var(--duration) var(--ease);
+}
+#badge {
+  top: 0;
+}
+#thread {
+  background: var(--sky);
+}
+#thread:before {
+  opacity: 0.055;
+}
+#thread header {
+  margin: calc(8px + env(safe-area-inset-top)) 10px 0;
+  border-radius: 24px;
+  padding: 5px 7px;
+}
+#avatar .face {
+  height: 42px;
+  width: 42px;
+  cursor: pointer;
+}
+#avatar .face,
+#avatar img {
+  border-radius: 15px;
+}
+#avatar .online:after {
+  width: 9px;
+  height: 9px;
+}
+#presence {
+  color: #38669e;
+  font-weight: 500;
+}
+#history {
+  padding: 10px 13px;
+}
+#messages {
+  gap: 8px;
+}
+.bubble {
+  padding: 9px 13px;
+  background: #fffffff2;
+  box-shadow: 0 2px 7px #2940630e;
+  border: 1px solid #ffffffaf;
+  border-radius: 21px 21px 21px 7px;
+}
+.out {
+  background: linear-gradient(125deg, #138bfa, #1764ed);
+  border-color: #ffffff30;
+  border-radius: 21px 21px 7px 21px;
+}
+.day {
+  color: #425973;
+  background: #ffffffb8;
+  border: var(--edge);
+  font-size: 12px;
+}
+.photo {
+  width: clamp(162px, 57vw, 272px);
+  height: auto;
+  aspect-ratio: 1.45;
+  overflow: hidden;
+  margin: 0 auto 6px;
+  padding: 0;
+  background: #ffffffb0;
+  color: #1167d8;
+}
+.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bubble .photo.loaded {
+  margin: -5px -9px 6px;
+  width: calc(100% + 18px);
+  max-width: 290px;
+  min-width: min(56vw, 260px);
+  border-radius: 17px;
+}
+.bigEmoji {
+  font-size: 42px;
+  line-height: 1.15;
+  background: none;
+  box-shadow: none;
+  border: 0;
+}
+.bigEmoji time {
+  display: block;
+  color: #436384;
+  text-shadow: none;
+}
+#thread #composer {
+  border-radius: 26px;
+  padding: 5px;
+  gap: 4px;
+  margin: 0 9px calc(8px + var(--safe));
+}
+#draft {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 9px 3px;
+  font-size: 16px;
+}
+#composer #attach,
+#composer #smile {
+  border-radius: 19px;
+  box-shadow: none;
+  color: #397add;
+}
+#composer #smile {
+  background: none;
+  border: 0;
+  min-width: 36px;
+  color: #52729b;
+}
+#send {
+  padding: 2px;
+}
+#send:disabled {
+  opacity: 0.52;
+}
+#send svg {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  background: linear-gradient(150deg, #28a7ff, #0c64fa);
+}
+#thread #jump {
+  bottom: calc(92px + var(--safe));
+}
+#tray,
+#emojis {
+  margin: 0 10px 6px;
+  padding: 7px;
+  border-radius: 20px;
+  flex: none;
+}
+#tray {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+#tray img {
+  width: 50px;
+  height: 50px;
+  border-radius: 13px;
+  object-fit: cover;
+}
+#remove {
+  margin-left: auto;
+}
+#emojis {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  max-height: 28vh;
+  overflow-y: auto;
+}
+#emojis button {
+  font:
+    25px "Apple Color Emoji",
+    "Noto Color Emoji",
+    sans-serif;
+  min-width: 0;
+  padding: 0;
+}
+#settings {
+  padding: 5px 13px;
+  background: none;
+}
+#settings .group,
+#logout,
+#clear {
+  background: #ffffffba;
+  border: var(--edge);
+  box-shadow: var(--shadow);
+  border-radius: 21px;
+}
+#edit {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 15px;
+}
+#edit > * {
+  min-height: 0;
+  display: block;
+  width: auto;
+}
+#edit strong {
+  color: #12223f;
+  margin-bottom: 5px;
+  font-size: 19px;
+}
+#edit span:nth-child(2) {
+  min-width: 0;
+}
+#edit #profileFace {
+  display: grid;
+  width: 66px;
+  height: 66px;
+  border-radius: 23px;
+}
+#edit svg {
+  margin-left: auto;
+  width: 20px;
+  color: #74869d;
+}
+.group .tune {
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+#amount {
+  float: right;
+  color: var(--accent);
+  font-weight: 600;
+}
+#intensity {
+  appearance: auto;
+  -webkit-appearance: slider-horizontal;
+  accent-color: var(--accent);
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  height: 34px;
+}
+.group .themes {
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+.themes button {
+  flex: 1;
+  background: #d7eaff;
+  color: #1c3e60;
+  font-size: 14px;
+}
+.themes [data-theme="peach"] {
+  background: #ffe5d9;
+}
+.themes [data-theme="mint"] {
+  background: #c9f6e1;
+}
+.themes [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.veil {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 4;
+  background: #0d234555;
+}
+#editor,
+#network {
+  background: #f9fbfff2;
+  width: min(100%, 430px);
+  padding: 14px 18px calc(18px + var(--safe));
+  border-radius: 28px 28px 0 0;
+  max-height: 95%;
+  overflow: auto;
+}
+#editor header {
+  justify-content: space-between;
+}
+#editor button {
+  padding: 4px;
+}
+#change {
+  flex-direction: column;
+  margin: 8px auto 16px;
+  font-size: 15px;
+}
+#editFace {
+  width: 112px;
+  height: 112px;
+  border-radius: 34px;
+  font-size: 36px;
+}
+#editor input,
+#relay {
+  background: white;
+  border: 1px solid #e4e9f2;
+  margin-top: 8px;
+}
+#scope {
+  text-align: center;
+  margin: 15px auto 0;
+  font-size: 13px;
+}
+#probe {
+  margin: 8px auto 0;
+}
+#result {
+  text-align: center;
+  font-size: 13px;
+}
+#viewer {
+  background: #041023ec;
+  align-items: center;
+}
+#full {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+#dismiss {
+  position: absolute;
+  right: 14px;
+  top: calc(14px + env(safe-area-inset-top));
+  color: white;
+  background: #ffffff35;
+  border-radius: 50%;
+}
+@keyframes lift {
+  from {
+    transform: translateY(var(--travel));
+    opacity: 0.3;
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.88);
+    opacity: 0.4;
+  }
+}
+@keyframes enter {
+  from {
+    transform: translateX(var(--travel));
+    opacity: 0.6;
+  }
+}
+#editor,
+#network,
+.fresh,
+#tray,
+#emojis {
+  animation: lift var(--duration) var(--ease);
+}
+.content,
+#full,
+#send:not(:disabled) svg {
+  animation: pop var(--duration) var(--ease);
+}
+@media (max-width: 700px) {
+  main.open #thread {
+    animation: enter var(--duration) var(--ease);
+  }
+}
+@media (min-width: 701px) {
+  .veil {
+    align-items: center;
+  }
+  #editor,
+  #network {
+    border-radius: 28px;
+  }
+}
+@media (max-width: 350px) {
+  .top {
+    gap: 6px;
+    padding-inline: 9px;
+  }
+  .summary strong {
+    font-size: 15px;
+  }
+  .summary time {
+    font-size: 11px;
+  }
+  .row {
+    padding-left: 7px;
+    gap: 8px;
+  }
+  .face {
+    width: 46px;
+    height: 46px;
+  }
+}
+@media (max-height: 500px) {
+  #thread header {
+    padding: 2px 7px;
+    margin-top: 3px;
+  }
+  #thread #composer {
+    margin-bottom: 3px;
+  }
+  .top {
+    padding-block: 3px;
+  }
+  nav {
+    margin-block: 3px;
+  }
+}
+#official {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#official svg {
+  width: 16px;
+  height: 16px;
+}
+#editor,
+#network {
+  padding-bottom: calc(18px + var(--safe));
+}
+#settings .group {
+  margin-bottom: 9px;
+}
+#settings #storage {
+  margin: 12px 8px;
+}
+#settings #clear,
+#settings #logout {
+  margin-bottom: 8px;
+}
+#tray,
+#emojis {
+  max-height: 24vh;
+}
+#network:focus-within,
+#editor:focus-within {
+  overflow: auto;
+}

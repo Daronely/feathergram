@@ -1,12 +1,25 @@
+import { createStore, get, set, del, clear } from "idb-keyval";
+import { prepare, asFile } from "./images.js";
+const store = createStore("feather-demo-images", "photos");
+const scenery = import.meta.glob("./scenery/*.jpg", {
+  eager: true,
+  import: "default",
+});
+const sample = (name) => scenery["./scenery/" + name + ".jpg"];
+let me;
 import { initialize } from "@ionic/core/components";
 import { defineCustomElement } from "@ionic/core/components/ion-toggle";
 import {
   createElement,
   ArrowRight,
+  ArrowUpRight,
   MessagesSquare,
   RotateCcw,
   SlidersHorizontal,
   SquarePen,
+  ImagePlus,
+  Smile,
+  ChevronRight,
   Search,
   ContactRound,
   Phone,
@@ -20,10 +33,14 @@ initialize({ mode: "ios", inputShims: false, scrollAssist: false });
 defineCustomElement();
 const icons = {
   ArrowRight,
+  ArrowUpRight,
   MessagesSquare,
   RotateCcw,
   SlidersHorizontal,
   SquarePen,
+  ImagePlus,
+  Smile,
+  ChevronRight,
   Search,
   ContactRound,
   Phone,
@@ -107,7 +124,7 @@ async function connect(config) {
   try {
     const { create } = await import("./client.js");
     client = create(...config);
-    await client.start({
+    me = await client.start({
       phone: () => ask("Phone number with country code", "tel", "tel"),
       code: () =>
         ask("Enter your Telegram login code", "text", "one-time-code"),
@@ -206,6 +223,10 @@ function* demo() {
       date: new Date(saved.created - (2 - j) * 60000),
       text,
       isOutgoing: j === 1,
+      sample:
+        j === 2
+          ? ["lake", "ride", null, "studio", null, null, "sunset", "coffee"][i]
+          : null,
     }));
     for (const m of saved.extra)
       log.push({ ...m, date: new Date(m.date), isOutgoing: true, chat: peer });
@@ -228,8 +249,9 @@ ui.demo.onclick = () => {
   ui.clear.hidden = false;
   enter();
 };
-ui.clear.onclick = () => {
+ui.clear.onclick = async () => {
   if (confirm("Clear your demo messages on this device?")) {
+    await clear(store).catch(() => warn("Could not clear photos"));
     localStorage.removeItem(storageKey);
     location.reload();
   }
@@ -237,6 +259,7 @@ ui.clear.onclick = () => {
 function enter() {
   ui.welcome.hidden = true;
   main.hidden = false;
+  loadProfile();
   more();
 }
 ui.logout.onclick = async () => {
@@ -274,7 +297,12 @@ function add(d) {
     "--h",
     [215, 164, 258, 23, 330, 200][Math.abs(id) % 6],
   );
-  const photo = !client && photos["./faces/" + id + ".jpg"];
+  const photo =
+    !client &&
+    (photos["./faces/" + id + ".jpg"] ||
+      sample({ 2: "ride", 4: "studio", 8: "coffee" }[id]));
+  if (client && d.peer.photo?.thumb)
+    avatar.replaceChildren(picture(toURL(d.peer.photo.thumb)));
   if (photo) {
     const img = new Image();
     img.alt = "";
@@ -302,7 +330,9 @@ function add(d) {
 function update(e, m, n) {
   e.last = m;
   e.preview.textContent = m
-    ? m.text || "Media or service message"
+    ? hasPhoto(m)
+      ? "📷 " + (m.text || "Photo")
+      : m.text || "Media or service message"
     : "No messages";
   e.time.textContent = m ? clock.format(m.date) : "";
   e.count.textContent = n || "";
@@ -404,6 +434,9 @@ function leave() {
     current.entry.row.classList.remove("selected");
   }
   current = null;
+  ui.emojis.hidden = true;
+  ui.tray.hidden = true;
+  releaseImages();
   main.classList.remove("open");
   $("h3").hidden = false;
   head.hidden = ui.history.hidden = ui.composer.hidden = true;
@@ -435,16 +468,24 @@ function openChat(entry) {
   $("h3").hidden = true;
   head.hidden = ui.history.hidden = ui.composer.hidden = false;
   ui.older.hidden = !client;
+  showTray();
   fitDraft();
   older();
 }
 function bubble(m) {
   const b = node(
     "div",
-    m.text || "Media or service message",
+    m.text || (hasPhoto(m) ? "" : "Media or service message"),
     "bubble" + (m.isOutgoing ? " out" : ""),
   );
   b.dir = "auto";
+  if (hasPhoto(m)) addImage(b, m);
+  if (
+    !hasPhoto(m) &&
+    m.text &&
+    /^(?:\p{Extended_Pictographic}|[\uFE0F\u200D]){1,6}$/u.test(m.text)
+  )
+    b.classList.add("bigEmoji");
   if (!m.isOutgoing && m.chat.type !== "user" && m.sender)
     b.prepend(node("strong", m.sender.displayName));
   b.append(node("time", clock.format(m.date)));
@@ -505,9 +546,13 @@ function receive(m) {
   if (current?.entry !== e || current.seen.has(m.id)) return;
   const h = ui.history,
     follow = m.isOutgoing || h.scrollHeight - h.scrollTop - h.clientHeight < 70;
-  ui.messages.append(bubble(m));
+  const fresh = bubble(m);
+  fresh.classList.add("fresh");
+  ui.messages.append(fresh);
   current.seen.add(m.id);
   if (ui.messages.childElementCount > 150) {
+    const src = ui.messages.firstElementChild.querySelector("img")?.src;
+    if (src?.startsWith("blob:")) URL.revokeObjectURL(src);
     ui.messages.firstChild.remove();
     ui.older.hidden = true;
   }
@@ -518,11 +563,25 @@ ui.composer.onsubmit = async (ev) => {
   const s = current,
     d = s.entry.d,
     text = ui.draft.value.trim();
-  if (!text || s.entry.sending) return;
+  const image = s.entry.image;
+  if ((!text && !image) || s.entry.sending) return;
+  if (image && text.length > 1024)
+    return warn("Shorten the caption to 1,024 characters.");
+  if (image) {
+    ui.send.disabled = true;
+    ui.attach.disabled = true;
+    ui.remove.disabled = true;
+  }
   s.entry.sending = true;
   try {
     const m = client
-      ? await client.sendText(d.peer.inputPeer, text)
+      ? image
+        ? await client.sendMedia(
+            d.peer.inputPeer,
+            { type: "photo", file: asFile(image) },
+            { caption: text },
+          )
+        : await client.sendText(d.peer.inputPeer, text)
       : {
           id: d.lastMessage.id + 1,
           chat: d.peer,
@@ -531,13 +590,28 @@ ui.composer.onsubmit = async (ev) => {
           isOutgoing: true,
         };
     if (!client) {
+      if (image) {
+        sentPhoto.set(m, image);
+        m.imageKey = d.peer.id + "-" + m.id;
+        await set(m.imageKey, await image.arrayBuffer(), store);
+      }
       d.log.push(m);
       d.lastMessage = m;
       const extra = state[d.peer.id].extra;
-      extra.push({ text, id: m.id, date: m.date });
-      if (extra.length > 145) extra.shift();
+      extra.push({ text, id: m.id, date: m.date, imageKey: m.imageKey });
+      if (extra.length > 145) {
+        const old = extra.shift();
+        if (old.imageKey) del(old.imageKey, store);
+        d.log.splice(3, 1);
+      }
       persist();
     }
+    if (image) {
+      if (client) sentPhoto.set(m, image);
+      s.entry.image = null;
+      if (current?.entry === s.entry) showTray();
+    }
+    ui.emojis.hidden = true;
     if (current?.entry === s.entry && ui.draft.value.trim() === text)
       ui.draft.value = "";
     if (s.entry.draft.trim() === text) s.entry.draft = "";
@@ -547,6 +621,7 @@ ui.composer.onsubmit = async (ev) => {
     warn("Could not send. Your draft is saved in this tab.");
   } finally {
     s.entry.sending = false;
+    if (current?.entry === s.entry) showTray();
   }
 };
 window.addEventListener("offline", () => warn("You’re offline."));
@@ -564,7 +639,9 @@ function fitDraft() {
   const follow = distance() < 55;
   ui.draft.style.height = "auto";
   ui.draft.style.height = Math.min(98, ui.draft.scrollHeight + 2) + "px";
-  ui.send.disabled = !ui.draft.value.trim();
+  ui.send.disabled =
+    !!current?.entry.sending ||
+    (!current?.entry.image && !ui.draft.value.trim());
   if (follow) bottom();
 }
 ui.draft.oninput = fitDraft;
@@ -594,26 +671,20 @@ window.visualViewport?.addEventListener("resize", resize);
 window.visualViewport?.addEventListener("scroll", resize);
 window.addEventListener("resize", resize);
 resize();
-for (const setting of [ui.motion, ui.enterKey]) {
-  const sync = () => {
-    localStorage.setItem(setting.id, String(setting.checked));
-    if (setting === ui.motion)
-      document.body.classList.toggle("still", setting.checked);
-    else
-      ui.draft.setAttribute("enterkeyhint", setting.checked ? "send" : "enter");
-  };
-  setting.checked =
-    localStorage.getItem(setting.id) !== "false" &&
-    (setting === ui.enterKey || localStorage.getItem(setting.id) === "true");
-  setting.addEventListener("ionChange", sync);
-  sync();
+function toggleEnter() {
+  localStorage.setItem("enterKey", ui.enterKey.checked);
+  ui.draft.setAttribute("enterkeyhint", ui.enterKey.checked ? "send" : "enter");
 }
+ui.enterKey.checked = localStorage.getItem("enterKey") !== "false";
+ui.enterKey.addEventListener("ionChange", toggleEnter);
+toggleEnter();
 let previous;
 function showProxy() {
+  ui.result.textContent = "";
   ui.relay.hidden = ui.relay.disabled = !ui.proxy.checked;
   ui.relay.required = ui.proxy.checked;
   ui.explain.textContent = ui.proxy.checked
-    ? "Use a trusted Worker hostname without https://."
+    ? "Enter a trusted WSS relay host using the Feathergram Worker protocol. SOCKS5 and MTProxy are not supported."
     : "Connect directly to Telegram from this device.";
 }
 ui.proxy.addEventListener("ionChange", showProxy);
@@ -638,17 +709,323 @@ ui.shade.onclick = (e) => {
 };
 document.onkeydown = (e) => {
   if (e.key === "Escape") {
-    if (!ui.shade.hidden) ui.close.click();
+    if (!ui.viewer.hidden) ui.dismiss.click();
+    else if (!ui.profile.hidden) ui.discard.click();
+    else if (!ui.emojis.hidden) ui.smile.click();
+    else if (!ui.shade.hidden) ui.close.click();
     else if (current) leave();
   }
 };
 ui.network.onsubmit = (e) => {
   e.preventDefault();
-  const host = ui.relay.value.trim();
+  const host = proxyHost();
+  if (!host) return;
   if (ui.proxy.checked) localStorage.setItem("relay", "wss://" + host);
   else localStorage.removeItem("relay");
   ui.close.click();
   warn(client ? "Saved. Reload to reconnect." : "Connection saved");
+};
+const sentPhoto = new WeakMap();
+const toURL = (bytes) =>
+  URL.createObjectURL(
+    bytes instanceof Blob ? bytes : new Blob([bytes], { type: "image/jpeg" }),
+  );
+function picture(url, alt = "") {
+  const img = new Image();
+  img.alt = alt;
+  img.src = url;
+  return img;
+}
+function releaseImages() {
+  for (const img of ui.messages.querySelectorAll("img"))
+    if (img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
+  clearPreview();
+}
+function clearPreview() {
+  if (ui.thumb.src.startsWith("blob:")) URL.revokeObjectURL(ui.thumb.src);
+  ui.thumb.removeAttribute("src");
+}
+function hasPhoto(m) {
+  return !!(
+    m.sample ||
+    m.imageKey ||
+    (m.media?.type === "photo" && !m.media.ttlSeconds)
+  );
+}
+function view(src) {
+  ui.full.src = src;
+  ui.viewer.hidden = false;
+  ui.dismiss.focus({ preventScroll: true });
+}
+ui.viewer.onclick = () => {
+  ui.viewer.hidden = true;
+  ui.full.removeAttribute("src");
+};
+ui.avatar.onclick = () => {
+  const img = ui.avatar.querySelector("img");
+  if (img) view(img.src);
+};
+function addImage(b, m) {
+  const button = node("button", "View photo", "photo");
+  button.setAttribute("aria-label", "View photo");
+  b.prepend(button);
+  function display(src) {
+    const img = picture(src, "Photo");
+    img.loading = "lazy";
+    button.classList.add("loaded");
+    button.replaceChildren(img);
+    button.onclick = () => view(src);
+  }
+  async function load() {
+    button.disabled = true;
+    button.textContent = "Loading…";
+    try {
+      const data = m.imageKey
+        ? await get(m.imageKey, store)
+        : await client.downloadAsBuffer(m.media);
+      if (!data) throw Error();
+      if (button.isConnected) display(toURL(data));
+    } catch {
+      button.textContent = "Tap to retry";
+      warn("Could not open photo.");
+    } finally {
+      button.disabled = false;
+    }
+  }
+  if (m.sample) display(sample(m.sample));
+  else if (sentPhoto.has(m)) display(toURL(sentPhoto.get(m)));
+  else if (m.imageKey) load();
+  else {
+    button.textContent = m.media.hasSpoiler ? "Reveal photo" : "Download photo";
+    button.onclick = load;
+  }
+}
+function showTray() {
+  const follow = distance() < 65;
+  const entry = current.entry;
+  ui.tray.hidden = !entry.image;
+  ui.attach.disabled = ui.remove.disabled = !!entry.sending;
+  if (!entry.image) clearPreview();
+  else if (!ui.thumb.hasAttribute("src")) ui.thumb.src = toURL(entry.image);
+  ui.draft.placeholder = entry.image ? "Add a caption" : "Message";
+  fitDraft();
+  if (follow) bottom();
+}
+ui.remove.onclick = () => {
+  current.entry.image = null;
+  showTray();
+};
+ui.attach.onclick = () => ui.picker.click();
+ui.picker.onchange = async () => {
+  const file = ui.picker.files[0],
+    chat = current;
+  if (!file || !chat) return;
+  ui.picker.value = "";
+  ui.attach.disabled = true;
+  try {
+    const blob = await prepare(file);
+    if (chat !== current) return;
+    clearPreview();
+    chat.entry.image = blob;
+  } catch (e) {
+    warn(e.message);
+  } finally {
+    if (chat === current) showTray();
+  }
+};
+for (const emoji of "😂 🥹 😍 🥰 😎 🤩 😅 😭 😘 🤍 ❤️ 🔥 👍 👏 🙌 🤝 🫶 ✨ 💫 🌈 🦋 🌷 🍓 ☕️ 🎉 💌 🧸 🪐".split(
+  " ",
+)) {
+  const btn = node("button", emoji);
+  btn.onclick = () => {
+    const el = ui.draft;
+    if (el.value.length + emoji.length > 4096) return;
+    el.setRangeText(emoji, el.selectionStart, el.selectionEnd, "end");
+    fitDraft();
+  };
+  ui.emojis.append(btn);
+}
+ui.smile.onclick = () => {
+  const follow = distance() < 65;
+  ui.emojis.hidden = !ui.emojis.hidden;
+  if (follow) bottom();
+};
+ui.draft.onfocus = () => (ui.emojis.hidden = true);
+ui.relay.oninput = () => (ui.result.textContent = "");
+
+let profile, profileURL, chosen, chosenURL;
+function paint(el, url) {
+  el.replaceChildren();
+  if (url) el.append(picture(url));
+  else el.textContent = profile.first.slice(0, 1).toUpperCase();
+}
+function drawProfile(blob) {
+  if (profileURL?.startsWith("blob:")) URL.revokeObjectURL(profileURL);
+  profileURL = blob ? toURL(blob) : client ? null : photos["./faces/me.jpg"];
+  ui.myName.textContent = [profile.first, profile.last]
+    .filter(Boolean)
+    .join(" ");
+  paint(ui.profileFace, profileURL);
+  paint(ui.myPhoto, profileURL);
+}
+async function loadProfile() {
+  profile = client
+    ? { first: me.firstName, last: me.lastName || "" }
+    : state.profile || { first: "Jamie", last: "Parker" };
+  drawProfile();
+  const original = profile;
+  try {
+    const blob = client
+      ? me.photo && (await client.downloadAsBuffer(me.photo.small))
+      : await get("profile", store);
+    if (original === profile && blob) drawProfile(blob);
+  } catch {}
+}
+function resetChoice() {
+  if (chosenURL) URL.revokeObjectURL(chosenURL);
+  chosen = chosenURL = null;
+}
+ui.myPhoto.onclick = ui.edit.onclick = () => {
+  resetChoice();
+  ui.first.value = profile.first;
+  ui.last.value = profile.last;
+  paint(ui.editFace, profileURL);
+  ui.scope.textContent = client
+    ? "Saving updates your Telegram account."
+    : "Demo profile · Saved only on this device";
+  ui.profile.hidden = false;
+};
+ui.change.onclick = () => ui.portrait.click();
+ui.portrait.onchange = async () => {
+  const file = ui.portrait.files[0];
+  if (!file) return;
+  ui.portrait.value = "";
+  ui.save.disabled = ui.change.disabled = ui.discard.disabled = true;
+  try {
+    const blob = await prepare(file, true);
+    resetChoice();
+    chosen = blob;
+    chosenURL = toURL(chosen);
+    paint(ui.editFace, chosenURL);
+  } catch (e) {
+    warn(e.message);
+  } finally {
+    ui.save.disabled = ui.change.disabled = ui.discard.disabled = false;
+  }
+};
+ui.discard.onclick = () => {
+  resetChoice();
+  ui.profile.hidden = true;
+};
+ui.editor.onsubmit = async (e) => {
+  e.preventDefault();
+  if (ui.save.disabled) return;
+  const first = ui.first.value.trim(),
+    last = ui.last.value.trim();
+  if (!first) return warn("Enter a first name.");
+  ui.save.disabled = ui.change.disabled = ui.discard.disabled = true;
+  let nameUpdated = false;
+  try {
+    if (client) {
+      if (first !== profile.first || last !== profile.last) {
+        me = await client.updateProfile({ firstName: first, lastName: last });
+        nameUpdated = true;
+        profile = { first, last };
+        ui.myName.textContent = me.displayName;
+      }
+      if (chosen)
+        await client.setMyProfilePhoto({
+          type: "photo",
+          media: asFile(chosen),
+        });
+    } else {
+      if (chosen) await set("profile", await chosen.arrayBuffer(), store);
+      state.profile = { first, last };
+      persist();
+    }
+    profile = { first, last };
+    if (chosen) drawProfile(chosen);
+    else {
+      ui.myName.textContent = [first, last].join(" ").trim();
+      paint(ui.myPhoto, profileURL);
+      paint(ui.profileFace, profileURL);
+    }
+    ui.discard.onclick();
+  } catch {
+    warn(
+      nameUpdated
+        ? "Name saved. Photo update failed."
+        : "Could not save your profile.",
+    );
+  } finally {
+    ui.save.disabled = ui.change.disabled = ui.discard.disabled = false;
+  }
+};
+function setTheme(theme) {
+  document.body.dataset.theme = theme;
+  localStorage.setItem("theme", theme);
+  for (const b of document.querySelectorAll("[data-theme].choice"))
+    b.setAttribute("aria-pressed", String(theme === b.dataset.theme));
+}
+for (const b of document.querySelectorAll(".themes button")) {
+  b.classList.add("choice");
+  b.onclick = () => setTheme(b.dataset.theme);
+}
+setTheme(localStorage.getItem("theme") || "sky");
+ui.intensity.value =
+  localStorage.getItem("intensity") ??
+  (localStorage.getItem("motion") === "true" ? "0" : "55");
+ui.intensity.oninput = () => {
+  const n = Number(ui.intensity.value);
+  document.body.classList.toggle("still", n === 0);
+  document.body.style.setProperty("--duration", 170 + n * 2.7 + "ms");
+  document.body.style.setProperty("--travel", n * 0.48 + "px");
+  ui.amount.textContent = n ? n + "%" : "Off";
+  localStorage.setItem("intensity", String(n));
+};
+ui.intensity.oninput();
+function proxyHost() {
+  if (!ui.proxy.checked) return "direct";
+  const host = ui.relay.value
+    .trim()
+    .toLowerCase()
+    .replace(/^wss:\/\//, "")
+    .replace(/\/$/, "");
+  if (!/^([a-z0-9][a-z0-9-]*\.)+[a-z]{2,63}$/.test(host)) {
+    warn("Enter a valid relay hostname.");
+    return null;
+  }
+  return host;
+}
+ui.probe.onclick = () => {
+  const host = proxyHost();
+  if (!host) return;
+  ui.result.textContent = "Testing…";
+  ui.probe.disabled = true;
+  const start = performance.now();
+  let socket, timeout;
+  function done(ok) {
+    if (!ui.probe.disabled) return;
+    clearTimeout(timeout);
+    ui.probe.disabled = false;
+    ui.result.textContent = ok
+      ? "WebSocket connected · " + Math.round(performance.now() - start) + " ms"
+      : "Could not open a WebSocket.";
+    socket?.close();
+  }
+  try {
+    socket = new WebSocket(
+      host === "direct"
+        ? "wss://venus.web.telegram.org/apiws"
+        : "wss://" + host + "/venus",
+      "binary",
+    );
+    socket.onopen = () => done(true);
+    socket.onerror = () => done(false);
+    timeout = setTimeout(() => done(false), 7000);
+  } catch {
+    done(false);
+  }
 };
 const saved = localStorage.getItem("app");
 if (saved) connect(JSON.parse(saved));
