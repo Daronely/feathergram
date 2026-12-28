@@ -1,45 +1,40 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1,viewport-fit=cover"
-  /><meta name="theme-color" content="#f5f8ff" /><title>Feathergram</title
-  ><link rel="stylesheet" href="./style.css" />
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#e2f3ff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="icon" href="./icon.svg" />
+    <title>Feathergram</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
   <body>
     <section id="welcome">
       <article>
-        <svg viewBox="0 0 100 100" width="86" aria-hidden="true">
-          <defs>
-            <linearGradient id="sky" x2=".7" y2="1">
-              <stop stop-color="#54cde2" />
-              <stop offset="1" stop-color="#2858e9" />
-            </linearGradient>
-          </defs>
-          <rect width="100" height="100" rx="31" fill="url(#sky)" />
-          <path
-            fill="white"
-            d="M24 79Q33 24 78 21L68 41 49 49 64 47Q53 66 34 65L29 79Z"
-          />
-          <path fill="#87dbff" d="M29 69L62 36 34 65Z" />
-        </svg>
+        <img class="hero" src="./flight.svg" alt="" />
         <h1>Feathergram</h1>
-        <p id="intro">
-          A lightweight, unofficial Telegram client.<br />Text first. No
-          automatic media downloads.
-        </p>
+        <p id="intro">A lighter way to use Telegram.</p>
         <div id="actions">
-          <button id="login" class="primary">Sign in with Telegram</button
-          ><button id="demo">Explore demo chats</button>
+          <button id="login" class="primary">
+            Sign in with Telegram <i data-icon="ArrowRight"></i></button
+          ><button id="demo">
+            <i data-icon="MessagesSquare"></i>Explore demo chats
+          </button>
         </div>
         <form id="setup" hidden>
           <p>
-            Enter your own app credentials from
+            Get your app credentials from
             <a
               href="https://my.telegram.org/apps"
               target="_blank"
               rel="noreferrer"
               >my.telegram.org</a
-            >. They stay in this browser.
+            >. They stay on this device.
           </p>
           <input
             required
@@ -64,61 +59,134 @@
           </button>
         </form>
         <p role="status" id="status"></p>
-        <button hidden id="cancel">Start over</button>
-        <details>
-          <summary>Connection settings</summary>
-          <form id="network">
-            <label
-              >Optional trusted Worker hostname<input
-                placeholder="name.account.workers.dev"
-                id="relay"
-                autocapitalize="none"
-                pattern="[a-z0-9.\-]+\.workers\.dev" /></label
-            ><button>Save connection</button>
-          </form>
-        </details>
-        <small
-          >Use a trusted device. Your session stays here until you sign out or
-          clear site data.</small
-        >
+        <button hidden id="cancel">
+          <i data-icon="RotateCcw"></i>Start over
+        </button>
+        <button class="connection">
+          <i data-icon="SlidersHorizontal"></i>Connection settings
+        </button>
+        <small>Unofficial client · Use a trusted device</small>
       </article>
     </section>
     <main hidden>
       <aside>
-        <header>
-          <h2>Chats</h2>
-          <span id="mode"></span><button id="logout">Sign out</button>
+        <header class="top">
+          <h2 id="title">Feathergram</h2>
+          <span id="mode" hidden>Demo</span
+          ><button aria-label="Choose a conversation" id="new">
+            <i data-icon="SquarePen"></i>
+          </button>
         </header>
-        <input
-          type="search"
-          id="search"
-          placeholder="Search loaded chats"
-          aria-label="Search loaded chats"
-        />
-        <div id="list"></div>
-        <button id="more">Load more chats</button>
+        <div id="find">
+          <i data-icon="Search"></i
+          ><input
+            id="search"
+            type="search"
+            placeholder="Search"
+            aria-label="Search loaded chats"
+          />
+        </div>
+        <div class="content" id="inbox">
+          <div id="list"></div>
+          <p hidden id="empty">No matching conversations</p>
+          <button id="more">Load more chats</button>
+        </div>
+        <div class="content" id="contacts" hidden>
+          <p>People from your loaded chats</p>
+          <div id="people"></div>
+        </div>
+        <div class="content" id="calls" hidden>
+          <div id="recents"></div>
+          <p id="callNote">Demo call history · Tap a name to message</p>
+        </div>
+        <div class="content" id="settings" hidden>
+          <section class="group">
+            <button class="connection">
+              <i data-icon="SlidersHorizontal"></i>Connection settings
+            </button>
+            <ion-toggle mode="ios" id="motion">Reduce motion</ion-toggle>
+            <ion-toggle mode="ios" id="enterKey">Enter to send</ion-toggle>
+          </section>
+          <p id="storage">
+            Your session stays on this device until you sign out or clear site
+            data.
+          </p>
+          <button id="clear" hidden>Clear demo history</button>
+          <button id="logout">Sign out</button>
+        </div>
+        <nav aria-label="Main">
+          <button data-tab="contacts">
+            <i data-icon="ContactRound"></i>Contacts</button
+          ><button data-tab="calls"><i data-icon="Phone"></i>Calls</button
+          ><button data-tab="inbox" aria-current="page">
+            <i data-icon="MessagesSquare"></i>Chats<span
+              id="badge"
+              hidden
+            ></span></button
+          ><button data-tab="settings">
+            <i data-icon="Settings"></i>Settings
+          </button>
+        </nav>
       </aside>
       <section id="thread">
-        <h3>Select a chat to start messaging</h3>
+        <h3>Select a conversation</h3>
         <header hidden>
-          <button id="back">‹ Chats</button><strong id="name"></strong>
+          <button id="back" aria-label="Back">
+            <i data-icon="ChevronLeft"></i>
+          </button>
+          <div><strong id="name"></strong><small id="presence"></small></div>
+          <div id="avatar"></div>
         </header>
         <div hidden id="history">
           <button id="older">Earlier messages</button>
           <div id="messages"></div>
         </div>
+        <button hidden id="jump" aria-label="Latest message">
+          <i data-icon="ArrowDown"></i>
+        </button>
         <form hidden id="composer">
-          <input
+          <textarea
+            rows="1"
+            dir="auto"
             id="draft"
             placeholder="Message"
             aria-label="Message"
             maxlength="4096"
             autocomplete="off"
-            required
-          /><button class="primary">Send</button>
+          ></textarea
+          ><button id="send" aria-label="Send" disabled>
+            <i data-icon="ArrowUp"></i>
+          </button>
         </form>
       </section>
     </main>
+    <div id="shade" hidden>
+      <form
+        id="network"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="netTitle"
+      >
+        <header>
+          <b id="netTitle">Connection settings</b
+          ><button type="button" aria-label="Close" id="close">
+            <i data-icon="X"></i>
+          </button>
+        </header>
+        <ion-toggle mode="ios" id="proxy">Use a Cloudflare Worker</ion-toggle>
+        <p id="explain">Connect directly to Telegram from this device.</p>
+        <input
+          hidden
+          id="relay"
+          aria-label="Worker hostname"
+          placeholder="name.account.workers.dev"
+          autocapitalize="none"
+          spellcheck="false"
+          pattern="[a-z0-9.\-]+\.workers\.dev"
+        />
+        <button class="primary">Save connection</button>
+      </form>
+    </div>
     <div id="notice" role="alert" hidden></div>
     <script type="module" src="./app.js"></script>
   </body>

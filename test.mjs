@@ -1,4 +1,4 @@
-import { chromium } from "playwright-core";
+import { chromium, webkit } from "playwright-core";
 import { preview } from "vite";
 import assert from "node:assert/strict";
 import worker from "./worker.js";
@@ -17,13 +17,15 @@ for (const path of ["/unknown", "/venus?x=1", "/venus"]) {
   assert.equal(r.status, 403);
 }
 const server = await preview({ preview: { host: "127.0.0.1", port: 4291 } });
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
-});
+const browser = process.env.WEBKIT
+  ? await webkit.launch({ executablePath: webkit.executablePath() })
+  : await chromium.launch({
+      executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+    });
 try {
   for (const width of [320, 375, 1280]) {
     const p = await browser.newPage({ viewport: { width, height: 667 } });
-    p.setDefaultTimeout(5000);
+    p.setDefaultTimeout(10000);
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
     await p.goto(server.resolvedUrls.local[0]);
@@ -34,19 +36,67 @@ try {
         ),
       );
     await fits();
+    await p.click("article .connection");
+    await p.click("#proxy");
+    await p.waitForSelector("#relay");
+    await p.click("#close");
+    await p.click("#login");
+    await p.click("#cancel");
     await p.click("#demo");
+    await p.click("[data-tab=calls]");
+    assert.equal(await p.locator("#recents button").count(), 4);
+    await p.click("[data-tab=contacts]");
+    assert.equal(await p.locator("#people button").count(), 7);
+    await p.click("[data-tab=inbox]");
     await p.fill("#search", "maya");
-    assert.equal(await p.locator(".row:visible").count(), 1);
-    await p.click(".row:visible");
+    assert.equal(await p.locator("#list .row:visible").count(), 1);
+    await p.click("#list .row:visible");
     await fits();
     await p.fill("#draft", "<b>Plain text</b>");
     await p.click("#composer button");
     assert.equal(await p.locator(".bubble").count(), 4);
     assert.equal(await p.locator(".bubble b").count(), 0);
     await p.click("#back");
-    await p.click(".row:visible");
+    await p.click("#list .row:visible");
     assert.equal(await p.locator(".bubble").count(), 4);
     await p.click("#back");
+    if (width === 375) {
+      await p.click("#list .row:visible");
+      await p.fill("#draft", "سلام");
+      await p.press("#draft", "Enter");
+      assert.equal(await p.locator(".bubble").count(), 5);
+      await p.evaluate(() => {
+        for (let i = 0; i < 18; i++) {
+          const d = document.querySelector("#draft");
+          d.value = "Demo " + i;
+          d.dispatchEvent(new Event("input"));
+          document.querySelector("#send").click();
+        }
+      });
+      await p.setViewportSize({ width, height: 360 });
+      await p.waitForTimeout(300);
+      const gap = () =>
+        p
+          .locator("#history")
+          .evaluate((h) => h.scrollHeight - h.scrollTop - h.clientHeight);
+      assert.ok((await gap()) < 3);
+      await p.fill("#draft", "Stay here");
+      await p.click("#send");
+      assert.equal(await p.evaluate(() => document.activeElement.id), "draft");
+      assert.ok((await gap()) < 3);
+      await p.setViewportSize({ width, height: 667 });
+      await p.evaluate(() => navigator.serviceWorker.ready);
+      await p.context().setOffline(true);
+      await p.reload();
+      await p.click("#demo");
+      await p.click("#list .row:first-child");
+      assert.ok(
+        (await p.locator("#messages").innerText()).includes("Stay here"),
+      );
+      await p.context().setOffline(false);
+      await p.click("#back");
+    }
+    await p.click("[data-tab=settings]");
     await p.click("#logout");
     await p.waitForSelector("#login");
     if (width === 375) {

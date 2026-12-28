@@ -1,3 +1,44 @@
+import { initialize } from "@ionic/core/components";
+import { defineCustomElement } from "@ionic/core/components/ion-toggle";
+import {
+  createElement,
+  ArrowRight,
+  MessagesSquare,
+  RotateCcw,
+  SlidersHorizontal,
+  SquarePen,
+  Search,
+  ContactRound,
+  Phone,
+  Settings,
+  ChevronLeft,
+  ArrowDown,
+  ArrowUp,
+  X,
+} from "lucide";
+initialize({ mode: "ios", inputShims: false, scrollAssist: false });
+defineCustomElement();
+const icons = {
+  ArrowRight,
+  MessagesSquare,
+  RotateCcw,
+  SlidersHorizontal,
+  SquarePen,
+  Search,
+  ContactRound,
+  Phone,
+  Settings,
+  ChevronLeft,
+  ArrowDown,
+  ArrowUp,
+  X,
+};
+for (const el of document.querySelectorAll("[data-icon]"))
+  el.replaceWith(createElement(icons[el.dataset.icon]));
+const photos = import.meta.glob("./faces/*.jpg", {
+  eager: true,
+  import: "default",
+});
 const $ = (s) => document.querySelector(s);
 const ui = Object.fromEntries(
   [...document.querySelectorAll("[id]")].map((e) => [e.id, e]),
@@ -47,6 +88,7 @@ ui.cancel.onclick = () => {
   location.reload();
 };
 ui.login.onclick = () => {
+  ui.welcome.classList.add("signing");
   ui.actions.hidden = true;
   ui.setup.hidden = ui.cancel.hidden = false;
 };
@@ -58,6 +100,7 @@ ui.setup.onsubmit = (e) => {
   connect(config);
 };
 async function connect(config) {
+  ui.welcome.classList.add("signing");
   ui.actions.hidden = ui.setup.hidden = true;
   ui.cancel.hidden = false;
   ui.status.textContent = "Connecting…";
@@ -80,48 +123,116 @@ async function connect(config) {
       "Connection or sign-in failed. Check your app credentials and network, then try again.";
   }
 }
+
 const samples = [
-  "Maya Chen",
-  "Weekend rides",
-  "Arman",
-  "Design studio",
-  "Lily Park",
-  "Theo",
-  "Nora",
-  "Coffee club",
+  [
+    "Maya Chen",
+    "Are you free this weekend?",
+    "Saturday morning works for me ☀️",
+    "Perfect! Let’s meet by the lake 🌿",
+  ],
+  [
+    "Weekend rides",
+    "New route along the river?",
+    "I’ll bring the coffee",
+    "Sam: Can we start at nine?",
+    "🚲",
+  ],
+  ["Arman", "فردا وقت داری؟", "آره، صبح چطوره؟", "عالیه، پس می‌بینمت 🙌"],
+  [
+    "Design studio",
+    "Just pushed a new build",
+    "The spacing looks better now",
+    "Lily: The new icons look great!",
+    "🎨",
+  ],
+  [
+    "Lily Park",
+    "Could you share your notes?",
+    "Just sent them to you",
+    "Thank you so much 💛",
+  ],
+  [
+    "Theo Reed",
+    "See you downstairs",
+    "I’m next to the bookstore",
+    "On my way!",
+  ],
+  [
+    "Nora Kim",
+    "What a sunset!",
+    "We should go there again",
+    "Let’s meet tomorrow",
+  ],
+  [
+    "Coffee club",
+    "The new café is open",
+    "I hear the espresso is great",
+    "Nora: Who’s in for Saturday?",
+    "☕",
+  ],
+  ["Alex Hill", "Just got home", "That was fun!", "Thanks for coming over"],
+  [
+    "Zoe Miller",
+    "Did you see the new photos?",
+    "Yes, beautiful colors",
+    "I’ll send you the rest later",
+  ],
 ];
-const snippets = [
-  "See you by the lake 🌿",
-  "Can we start at nine?",
-  "سلام، خوبی؟",
-  "The new icons look great!",
-  "Thanks for sending this",
-  "On my way",
-  "Let’s meet tomorrow",
-  "Who’s in for Saturday?",
-];
+const storageKey = "feather-demo-v2";
+const state = JSON.parse(localStorage.getItem(storageKey) || "{}");
+function persist() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(state));
+  } catch {
+    warn("Demo storage is full.");
+  }
+}
 function* demo() {
-  for (let i = 0; i < samples.length; i++) {
-    const peer = { id: i + 1, displayName: samples[i] };
-    const log = [
-      "Hey! Are we still on for tomorrow?",
-      "Yes, absolutely.",
-      snippets[i],
-    ].map((text, j) => ({
+  const data = samples.map(([displayName, a, b, c, emoji], i) => {
+    const peer = {
+      id: i + 1,
+      displayName,
+      emoji,
+      type: emoji ? "group" : "user",
+    };
+    const saved = (state[peer.id] ??= {
+      created: Date.now() - (i * 22 + 1) * 60000,
+      extra: [],
+    });
+    const log = [a, b, c].map((text, j) => ({
       id: j + 1,
       chat: peer,
-      date: new Date(Date.now() - (i * 22 + 3 - j) * 60000),
+      date: new Date(saved.created - (2 - j) * 60000),
       text,
       isOutgoing: j === 1,
     }));
-    yield { peer, log, lastMessage: log[2], unreadCount: i % 3 === 0 ? 2 : 0 };
-  }
+    for (const m of saved.extra)
+      log.push({ ...m, date: new Date(m.date), isOutgoing: true, chat: peer });
+    return {
+      peer,
+      log,
+      lastMessage: log[log.length - 1],
+      unreadCount: !saved.read && i % 3 === 0 ? 2 : 0,
+    };
+  });
+  persist();
+  yield* data.sort((a, b) => b.lastMessage.date - a.lastMessage.date);
 }
 ui.demo.onclick = () => {
   iterator = demo();
-  ui.mode.textContent = "Demo";
+  ui.mode.hidden = false;
   ui.logout.textContent = "Exit demo";
+  ui.storage.textContent =
+    "Demo messages are saved only in this browser. You can clear them at any time.";
+  ui.clear.hidden = false;
   enter();
+};
+ui.clear.onclick = () => {
+  if (confirm("Clear your demo messages on this device?")) {
+    localStorage.removeItem(storageKey);
+    location.reload();
+  }
 };
 function enter() {
   ui.welcome.hidden = true;
@@ -148,16 +259,40 @@ function add(d) {
   if (dialogs.has(id)) return;
   const row = node("button", "", "row"),
     name = d.peer.displayName || "Unknown",
-    avatar = node("i", Array.from(name)[0]);
-  avatar.style.background = "hsl(" + (Math.abs(id * 47) % 360) + ",49%,46%)";
+    avatar = node(
+      "span",
+      d.peer.emoji ||
+        name
+          .split(" ")
+          .slice(0, 2)
+          .map((w) => Array.from(w)[0])
+          .join("")
+          .toUpperCase(),
+      "face",
+    );
+  avatar.style.setProperty(
+    "--h",
+    [215, 164, 258, 23, 330, 200][Math.abs(id) % 6],
+  );
+  const photo = !client && photos["./faces/" + id + ".jpg"];
+  if (photo) {
+    const img = new Image();
+    img.alt = "";
+    img.src = photo;
+    avatar.replaceChildren(img);
+    if ([1, 5, 7].includes(id)) avatar.classList.add("online");
+  }
   const summary = node("span", "", "summary"),
     preview = node("em"),
     meta = node("span"),
     time = node("time"),
     count = node("b");
-  summary.append(node("strong", name), preview);
-  meta.append(time, count);
-  row.append(avatar, summary, meta);
+  const lower = node("span");
+  meta.append(node("strong", name), time);
+  preview.dir = "auto";
+  lower.append(preview, count);
+  summary.append(meta, lower);
+  row.append(avatar, summary);
   const entry = { d, row, name, preview, time, count, draft: "", last: null };
   dialogs.set(id, entry);
   update(entry, d.lastMessage, d.unreadCount);
@@ -172,6 +307,12 @@ function update(e, m, n) {
   e.time.textContent = m ? clock.format(m.date) : "";
   e.count.textContent = n || "";
   e.count.hidden = !n;
+  const total = [...dialogs.values()].reduce(
+    (sum, x) => sum + Number(x.count.textContent),
+    0,
+  );
+  ui.badge.hidden = !total;
+  ui.badge.textContent = total > 99 ? "99+" : total;
 }
 async function more() {
   ui.more.disabled = true;
@@ -189,18 +330,77 @@ async function more() {
   } finally {
     ui.search.oninput();
     ui.more.disabled = false;
+    renderPeople();
   }
 }
 ui.more.onclick = more;
+
 ui.search.oninput = () => {
-  for (const e of dialogs.values())
+  let found = 0;
+  for (const e of dialogs.values()) {
     e.row.hidden = !e.name
       .toLowerCase()
-      .includes(ui.search.value.toLowerCase());
+      .includes(ui.search.value.trim().toLowerCase());
+    if (!e.row.hidden) found++;
+  }
+  ui.empty.hidden = !!found;
 };
+function renderPeople() {
+  ui.people.replaceChildren();
+  ui.recents.replaceChildren();
+  function item(e, note) {
+    const row = e.row.cloneNode(true);
+    row.hidden = false;
+    row.classList.remove("selected");
+    row.querySelector("time").remove();
+    row.querySelector("b").remove();
+    row.querySelector("em").textContent = note;
+    row.onclick = () => openChat(e);
+    return row;
+  }
+  for (const e of [...dialogs.values()].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )) {
+    if (e.d.peer.type === "user") ui.people.append(item(e, "Message"));
+  }
+  if (client) {
+    ui.callNote.textContent = "Call history is only available in the demo.";
+    return;
+  }
+  for (const [id, note] of [
+    [1, "↙  Incoming · Today"],
+    [6, "↗  Outgoing · Yesterday"],
+    [5, "Missed · Yesterday"],
+    [3, "↙  Incoming · Monday"],
+  ]) {
+    const e = dialogs.get(id);
+    if (!e) continue;
+    const row = item(e, note);
+    if (id === 5) row.querySelector("strong").style.color = "#e53b46";
+    ui.recents.append(row);
+  }
+}
+const tabs = [...document.querySelectorAll("[data-tab]")];
+function tab(key) {
+  for (const btn of tabs) {
+    const active = btn.dataset.tab === key;
+    ui[btn.dataset.tab].hidden = !active;
+    if (active) {
+      btn.setAttribute("aria-current", "page");
+      ui.title.textContent =
+        key === "inbox" ? "Feathergram" : btn.textContent.trim();
+    } else btn.removeAttribute("aria-current");
+  }
+  ui.new.hidden = ui.find.hidden = key !== "inbox";
+  if (key === "contacts") renderPeople();
+}
+tabs.forEach((btn) => (btn.onclick = () => tab(btn.dataset.tab)));
+ui.new.onclick = () => tab("contacts");
 function leave() {
   if (current) {
     current.entry.draft = ui.draft.value;
+    current.entry.distance = distance();
+    ui.draft.blur();
     current.entry.row.classList.remove("selected");
   }
   current = null;
@@ -208,10 +408,25 @@ function leave() {
   $("h3").hidden = false;
   head.hidden = ui.history.hidden = ui.composer.hidden = true;
   ui.messages.replaceChildren();
+  ui.jump.hidden = true;
 }
 ui.back.onclick = leave;
 function openChat(entry) {
+  if (current?.entry === entry) return;
   leave();
+  if (!client) {
+    state[entry.d.peer.id].read = true;
+    persist();
+    update(entry, entry.last, 0);
+  }
+  ui.avatar.replaceChildren(entry.row.firstChild.cloneNode(true));
+  ui.presence.textContent = client
+    ? "Feathergram"
+    : entry.d.peer.emoji
+      ? "Group · Demo"
+      : entry.row.firstChild.classList.contains("online")
+        ? "online"
+        : "Demo conversation";
   current = { entry, seen: new Set() };
   entry.row.classList.add("selected");
   ui.name.textContent = entry.name;
@@ -219,7 +434,8 @@ function openChat(entry) {
   main.classList.add("open");
   $("h3").hidden = true;
   head.hidden = ui.history.hidden = ui.composer.hidden = false;
-  ui.older.hidden = false;
+  ui.older.hidden = !client;
+  fitDraft();
   older();
 }
 function bubble(m) {
@@ -254,9 +470,17 @@ async function older() {
         s.seen.add(m.id);
       }
     ui.older.hidden = !page.next || page.length < 25 || s.seen.size >= 150;
+    if (!s.offset && page.length) {
+      const date = page[0].date;
+      const label =
+        date.toDateString() === new Date().toDateString()
+          ? "Today"
+          : date.toLocaleDateString("en", { month: "short", day: "numeric" });
+      ui.messages.prepend(node("span", label, "day"));
+    }
     h.scrollTop = s.offset
       ? h.scrollTop + h.scrollHeight - prev
-      : h.scrollHeight;
+      : h.scrollHeight - (s.entry.distance || 0);
     s.offset = page.next;
   } catch {
     warn("History unavailable. Tap Earlier messages to retry.");
@@ -269,7 +493,12 @@ function receive(m) {
   if (!dialogs.has(m.chat.id)) add({ peer: m.chat });
   const e = dialogs.get(m.chat.id);
   if (e.last?.id !== m.id) {
-    update(e, m, Number(e.count.textContent) + Number(!m.isOutgoing));
+    update(
+      e,
+      m,
+      Number(e.count.textContent) +
+        Number(!m.isOutgoing && current?.entry !== e),
+    );
     ui.list.prepend(e.row);
     ui.search.oninput();
   }
@@ -295,16 +524,24 @@ ui.composer.onsubmit = async (ev) => {
     const m = client
       ? await client.sendText(d.peer.inputPeer, text)
       : {
-          id: d.log.length + 1,
+          id: d.lastMessage.id + 1,
           chat: d.peer,
           text,
           date: new Date(),
           isOutgoing: true,
         };
-    if (!client) d.log.push(m);
+    if (!client) {
+      d.log.push(m);
+      d.lastMessage = m;
+      const extra = state[d.peer.id].extra;
+      extra.push({ text, id: m.id, date: m.date });
+      if (extra.length > 145) extra.shift();
+      persist();
+    }
     if (current?.entry === s.entry && ui.draft.value.trim() === text)
       ui.draft.value = "";
     if (s.entry.draft.trim() === text) s.entry.draft = "";
+    if (current?.entry === s.entry) fitDraft();
     receive(m);
   } catch {
     warn("Could not send. Your draft is saved in this tab.");
@@ -313,19 +550,107 @@ ui.composer.onsubmit = async (ev) => {
   }
 };
 window.addEventListener("offline", () => warn("You’re offline."));
-if (window.visualViewport) {
-  const resize = () =>
-    (main.style.height = window.visualViewport.height + "px");
-  window.visualViewport.addEventListener("resize", resize);
-  resize();
+const distance = () =>
+  Math.max(
+    0,
+    ui.history.scrollHeight - ui.history.scrollTop - ui.history.clientHeight,
+  );
+function bottom() {
+  ui.history.scrollTop = ui.history.scrollHeight;
 }
-ui.relay.value = (localStorage.getItem("relay") || "").replace("wss://", "");
+ui.history.onscroll = () => (ui.jump.hidden = !current || distance() < 100);
+ui.jump.onclick = bottom;
+function fitDraft() {
+  const follow = distance() < 55;
+  ui.draft.style.height = "auto";
+  ui.draft.style.height = Math.min(98, ui.draft.scrollHeight + 2) + "px";
+  ui.send.disabled = !ui.draft.value.trim();
+  if (follow) bottom();
+}
+ui.draft.oninput = fitDraft;
+ui.send.onpointerdown = (e) => {
+  if (document.activeElement === ui.draft) e.preventDefault();
+};
+ui.draft.onkeydown = (e) => {
+  if (
+    e.key === "Enter" &&
+    !e.isComposing &&
+    !e.shiftKey &&
+    ui.enterKey.checked
+  ) {
+    e.preventDefault();
+    ui.send.click();
+  }
+};
+function resize() {
+  const viewport = window.visualViewport;
+  const h = viewport?.height || innerHeight;
+  const follow = distance() < 65;
+  main.style.height = h + "px";
+  main.style.top = (viewport?.offsetTop || 0) + "px";
+  if (follow && current) bottom();
+}
+window.visualViewport?.addEventListener("resize", resize);
+window.visualViewport?.addEventListener("scroll", resize);
+window.addEventListener("resize", resize);
+resize();
+for (const setting of [ui.motion, ui.enterKey]) {
+  const sync = () => {
+    localStorage.setItem(setting.id, String(setting.checked));
+    if (setting === ui.motion)
+      document.body.classList.toggle("still", setting.checked);
+    else
+      ui.draft.setAttribute("enterkeyhint", setting.checked ? "send" : "enter");
+  };
+  setting.checked =
+    localStorage.getItem(setting.id) !== "false" &&
+    (setting === ui.enterKey || localStorage.getItem(setting.id) === "true");
+  setting.addEventListener("ionChange", sync);
+  sync();
+}
+let previous;
+function showProxy() {
+  ui.relay.hidden = ui.relay.disabled = !ui.proxy.checked;
+  ui.relay.required = ui.proxy.checked;
+  ui.explain.textContent = ui.proxy.checked
+    ? "Use a trusted Worker hostname without https://."
+    : "Connect directly to Telegram from this device.";
+}
+ui.proxy.addEventListener("ionChange", showProxy);
+for (const button of document.querySelectorAll(".connection"))
+  button.onclick = () => {
+    previous = button;
+    ui.relay.value = (localStorage.getItem("relay") || "").replace(
+      "wss://",
+      "",
+    );
+    ui.proxy.checked = !!ui.relay.value;
+    showProxy();
+    ui.shade.hidden = false;
+    ui.close.focus({ preventScroll: true });
+  };
+ui.close.onclick = () => {
+  ui.shade.hidden = true;
+  previous.focus({ preventScroll: true });
+};
+ui.shade.onclick = (e) => {
+  if (e.target === ui.shade) ui.close.click();
+};
+document.onkeydown = (e) => {
+  if (e.key === "Escape") {
+    if (!ui.shade.hidden) ui.close.click();
+    else if (current) leave();
+  }
+};
 ui.network.onsubmit = (e) => {
   e.preventDefault();
   const host = ui.relay.value.trim();
-  if (host) localStorage.setItem("relay", "wss://" + host);
+  if (ui.proxy.checked) localStorage.setItem("relay", "wss://" + host);
   else localStorage.removeItem("relay");
-  location.reload();
+  ui.close.click();
+  warn(client ? "Saved. Reload to reconnect." : "Connection saved");
 };
 const saved = localStorage.getItem("app");
 if (saved) connect(JSON.parse(saved));
+if (import.meta.env.PROD && "serviceWorker" in navigator)
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
