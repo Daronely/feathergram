@@ -10,7 +10,11 @@ const version = createHash("sha256")
   .digest("hex")
   .slice(0, 12);
 const shell = files.filter(
-  (path) => !path.includes("client-") && !path.endsWith(".wasm"),
+  (path) =>
+    (!path.includes("client-") &&
+      !path.endsWith(".wasm") &&
+      !path.endsWith(".jpg")) ||
+    /^assets\/[0-9]+-/.test(path),
 );
 writeFileSync(
   "dist/sw.js",
@@ -30,11 +34,13 @@ self.addEventListener('fetch',event=>{
  const req=event.request
  if(req.method!=='GET'||!req.url.startsWith(base))return
  const path=req.url.slice(base.length)
- const home=path===''||path==='index.html'
+ const home=['','index.html','?demo=1','index.html?demo=1'].includes(path)
  if(!home&&!files.includes(path))return
  event.respondWith((async()=>{
  const cache=await caches.open(version)
- const hit=await cache.match(home?base:req)
+ // Only versioned same-origin static assets are eligible. Crossorigin module
+ // requests may carry Origin when the initial cache fill did not.
+ const hit=await cache.match(home?base:req,{ignoreVary:!home})
  if(hit)return hit
  const result=await fetch(req)
  if(result.ok&&!result.redirected)await cache.put(req,result.clone()).catch(()=>{})

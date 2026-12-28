@@ -7,21 +7,39 @@ const scenery = import.meta.glob("./scenery/*.jpg", {
 });
 const sample = (name) => scenery["./scenery/" + name + ".jpg"];
 let me;
-import { initialize } from "@ionic/core/components";
-import { defineCustomElement } from "@ionic/core/components/ion-toggle";
 import {
   createElement,
+  Bike,
+  Palette,
+  Coffee,
+  Image as ImageIcon,
   ArrowRight,
   ArrowUpRight,
   MessagesSquare,
   RotateCcw,
   SlidersHorizontal,
   SquarePen,
-  ImagePlus,
+  Paperclip,
+  Pin,
+  BellOff,
+  Moon,
+  CheckCheck,
+  Check,
+  Reply,
+  Copy,
+  Trash2,
+  CornerDownLeft,
+  MessageCircle,
+  ChevronUp,
+  ChevronDown,
+  PhoneIncoming,
+  PhoneOutgoing,
+  PhoneMissed,
+  UsersRound,
   Smile,
   ChevronRight,
   Search,
-  ContactRound,
+  UserRound,
   Phone,
   Settings,
   ChevronLeft,
@@ -29,8 +47,6 @@ import {
   ArrowUp,
   X,
 } from "lucide";
-initialize({ mode: "ios", inputShims: false, scrollAssist: false });
-defineCustomElement();
 const icons = {
   ArrowRight,
   ArrowUpRight,
@@ -38,11 +54,27 @@ const icons = {
   RotateCcw,
   SlidersHorizontal,
   SquarePen,
-  ImagePlus,
+  Paperclip,
+  Pin,
+  BellOff,
+  Moon,
+  CheckCheck,
+  Check,
+  Reply,
+  Copy,
+  Trash2,
+  CornerDownLeft,
+  MessageCircle,
+  ChevronUp,
+  ChevronDown,
+  PhoneIncoming,
+  PhoneOutgoing,
+  PhoneMissed,
+  UsersRound,
   Smile,
   ChevronRight,
   Search,
-  ContactRound,
+  UserRound,
   Phone,
   Settings,
   ChevronLeft,
@@ -148,8 +180,8 @@ const samples = [
   [
     "Maya Chen",
     "Are you free this weekend?",
-    "Saturday morning works for me ☀️",
-    "Perfect! Let’s meet by the lake 🌿",
+    "Saturday morning? ☀️",
+    "Meet by the lake at 9? 🌿",
   ],
   [
     "Weekend rides",
@@ -200,7 +232,14 @@ const samples = [
   ],
 ];
 const storageKey = "feather-demo-v2";
-const state = JSON.parse(localStorage.getItem(storageKey) || "{}");
+function readState() {
+  try {
+    const data = JSON.parse(localStorage.getItem(storageKey));
+    if (data && typeof data === "object" && !Array.isArray(data)) return data;
+  } catch {}
+  return {};
+}
+const state = readState();
 function persist() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(state));
@@ -226,24 +265,60 @@ function* demo() {
       date: new Date(saved.created - (2 - j) * 60000),
       text,
       isOutgoing: j === 1,
+      read: j === 1,
       sample:
         j === 2
           ? ["lake", "ride", null, "studio", null, null, "sunset", "coffee"][i]
           : null,
     }));
+    if (i === 0) {
+      log.unshift(
+        ...[
+          "Found a trail by the lake!",
+          "Near the cabins?",
+          "Yes, a short walk from the station.",
+        ].map((text, j) => ({
+          id: j - 2,
+          chat: peer,
+          date: new Date(saved.created - (8 - j) * 60000),
+          text,
+          isOutgoing: j === 1,
+          read: j === 1,
+        })),
+      );
+    }
     for (const m of saved.extra)
-      log.push({ ...m, date: new Date(m.date), isOutgoing: true, chat: peer });
+      log.push({
+        ...m,
+        date: new Date(m.date),
+        isOutgoing: !m.incoming,
+        chat: peer,
+      });
+    for (let j = log.length - 1; j >= 0; j--) {
+      const m = log[j];
+      if (saved.deleted?.includes(m.id)) log.splice(j, 1);
+      else if (saved.reactions?.[m.id]) m.reaction = saved.reactions[m.id];
+    }
+    saved.sequence = Math.max(
+      saved.sequence || 3,
+      ...saved.extra.map((m) => m.id),
+    );
+
     return {
       peer,
       log,
       lastMessage: log[log.length - 1],
-      unreadCount: !saved.read && i % 3 === 0 ? 2 : 0,
+      unreadCount: saved.unread ?? (!saved.read && i % 3 === 0 ? 2 : 0),
     };
   });
   persist();
-  yield* data.sort((a, b) => b.lastMessage.date - a.lastMessage.date);
+  yield* data.sort(
+    (a, b) => (b.lastMessage?.date || 0) - (a.lastMessage?.date || 0),
+  );
 }
 ui.demo.onclick = () => {
+  ui.autoRow.hidden = false;
+  ui.autoReply.checked = state.autoReply !== false;
   iterator = demo();
   ui.mode.hidden = false;
   ui.logout.textContent = "Exit demo";
@@ -252,10 +327,31 @@ ui.demo.onclick = () => {
   ui.clear.hidden = false;
   enter();
 };
+ui.autoReply.onchange = () => {
+  state.autoReply = ui.autoReply.checked;
+  if (!state.autoReply) {
+    for (const e of dialogs.values()) stopReply(e);
+    clearTyping();
+  }
+  persist();
+};
+function exitDemo() {
+  const url = new URL(location.href);
+  url.searchParams.delete("demo");
+  history.replaceState(null, "", url);
+}
 ui.clear.onclick = async () => {
-  if (confirm("Clear your demo messages on this device?")) {
+  if (
+    confirm(
+      "Reset all demo chats, photos, drafts and your demo profile on this device?",
+    )
+  ) {
+    for (const e of dialogs.values()) stopReply(e);
     await clear(store).catch(() => warn("Could not clear photos"));
+    clearTimeout(draftTimer);
+    draftTimer = null;
     localStorage.removeItem(storageKey);
+    exitDemo();
     location.reload();
   }
 };
@@ -277,6 +373,10 @@ ui.logout.onclick = async () => {
       ui.logout.disabled = false;
       return;
     }
+  }
+  if (!client) {
+    clearTimeout(draftTimer);
+    exitDemo();
   }
   location.reload();
 };
@@ -300,10 +400,13 @@ function add(d) {
     "--h",
     [215, 164, 258, 23, 330, 200][Math.abs(id) % 6],
   );
-  const photo =
-    !client &&
-    (photos["./faces/" + id + ".jpg"] ||
-      sample({ 2: "ride", 4: "studio", 8: "coffee" }[id]));
+  if (!client && d.peer.emoji) {
+    avatar.replaceChildren(
+      createElement({ 2: Bike, 4: Palette, 8: Coffee }[id]),
+    );
+    avatar.style.setProperty("--h", { 2: 201, 4: 256, 8: 22 }[id]);
+  }
+  const photo = !client && photos["./faces/" + id + ".jpg"];
   if (client && d.peer.photo?.thumb)
     avatar.replaceChildren(picture(toURL(d.peer.photo.thumb)));
   if (photo) {
@@ -324,29 +427,113 @@ function add(d) {
   lower.append(preview, count);
   summary.append(meta, lower);
   row.append(avatar, summary);
-  const entry = { d, row, name, preview, time, count, draft: "", last: null };
+  const pref = client ? {} : state[id];
+  const entry = {
+    d,
+    row,
+    name,
+    preview,
+    time,
+    count,
+    draft: pref.draft || "",
+    last: null,
+    pref,
+  };
+  if (d.peer.type !== "user")
+    meta.firstChild.prepend(createElement(UsersRound));
+  row.classList.toggle("muted", !!pref.muted);
   dialogs.set(id, entry);
   update(entry, d.lastMessage, d.unreadCount);
   row.onclick = () => openChat(entry);
   ui.list.append(row);
 }
+let folder = "all",
+  activeTab = "inbox";
 function update(e, m, n) {
   e.last = m;
-  e.preview.textContent = m
-    ? hasPhoto(m)
-      ? "📷 " + (m.text || "Photo")
-      : m.text || "Media or service message"
-    : "No messages";
-  e.time.textContent = m ? clock.format(m.date) : "";
-  e.count.textContent = n || "";
-  e.count.hidden = !n;
-  const total = [...dialogs.values()].reduce(
-    (sum, x) => sum + Number(x.count.textContent),
-    0,
+  const draft = e !== current?.entry && e.draft.trim();
+  e.preview.replaceChildren();
+  if (draft) e.preview.append(node("span", "Draft: ", "draftLabel"), draft);
+  else if (m) {
+    if (m.isOutgoing)
+      e.preview.append(createElement(!client && m.read ? CheckCheck : Check));
+    if (hasPhoto(m)) e.preview.append(createElement(ImageIcon));
+    e.preview.append(
+      m.text || (hasPhoto(m) ? "Photo" : "Media or service message"),
+    );
+  } else e.preview.textContent = "No messages";
+  e.time.textContent = m ? shortDate(m.date) : "";
+  e.row.classList.toggle("pinned", !!e.pref.pinned);
+  e.row.classList.toggle("muted", !!e.pref.muted);
+  if (e.pref.muted) e.time.prepend(createElement(BellOff));
+  e.unread = Number(n) || 0;
+  e.count.textContent = e.unread || "";
+  e.count.classList.toggle("pinBadge", !e.unread && !!e.pref.pinned);
+  if (!e.unread && e.pref.pinned) e.count.append(createElement(Pin));
+  e.count.hidden = !e.unread && !e.pref.pinned;
+}
+function shortDate(t) {
+  const today = new Date();
+  if (today.toDateString() === t.toDateString()) return clock.format(t);
+  today.setDate(today.getDate() - 1);
+  if (today.toDateString() === t.toDateString()) return "Yesterday";
+  return t.toLocaleDateString("en", { month: "short", day: "numeric" });
+}
+function orderChats() {
+  const sorted = [...dialogs.values()].sort(
+    (a, b) =>
+      Number(!!b.pref.pinned) - Number(!!a.pref.pinned) ||
+      (b.last?.date || 0) - (a.last?.date || 0),
   );
+  let prev = null;
+  for (const { row } of sorted) {
+    const next = prev ? prev.nextElementSibling : ui.list.firstElementChild;
+    if (next !== row) ui.list.insertBefore(row, next);
+    prev = row;
+  }
+  filterChats();
+}
+function filterChats() {
+  const term =
+    activeTab === "inbox" ? ui.search.value.trim().toLowerCase() : "";
+  let found = 0,
+    total = 0,
+    unread = 0;
+  for (const e of dialogs.values()) {
+    if (e.unread) unread++;
+    if (!e.pref.muted) total += e.unread;
+    const matches =
+      folder === "all" ||
+      (folder === "unread" && e.unread) ||
+      (folder === "user" && e.d.peer.type === "user") ||
+      (folder === "group" &&
+        ["chat", "supergroup", "group"].includes(e.d.peer.type));
+    e.row.hidden = !matches || !e.name.toLowerCase().includes(term);
+    if (!e.row.hidden) found++;
+  }
+  ui.unreadTotal.hidden = !unread;
+  ui.unreadTotal.textContent = unread;
   ui.badge.hidden = !total;
   ui.badge.textContent = total > 99 ? "99+" : total;
+  ui.empty.hidden = !!found;
+  ui.empty.textContent =
+    folder === "unread" && !term
+      ? "No unread chats"
+      : "No matching conversations";
 }
+const folders = [...ui.folders.querySelectorAll("button")];
+for (const btn of folders)
+  btn.onclick = () => {
+    folder = btn.dataset.filter;
+    for (const item of folders)
+      item.setAttribute("aria-pressed", String(btn === item));
+    filterChats();
+    ui.inbox.scrollTop = 0;
+  };
+ui.search.oninput = () => {
+  if (activeTab === "contacts") renderPeople();
+  else filterChats();
+};
 async function more() {
   ui.more.disabled = true;
   try {
@@ -361,30 +548,30 @@ async function more() {
   } catch {
     warn("Could not load chats. Reload to retry.");
   } finally {
-    ui.search.oninput();
+    orderChats();
     ui.more.disabled = false;
     renderPeople();
   }
 }
 ui.more.onclick = more;
-
-ui.search.oninput = () => {
-  let found = 0;
-  for (const e of dialogs.values()) {
-    e.row.hidden = !e.name
-      .toLowerCase()
-      .includes(ui.search.value.trim().toLowerCase());
-    if (!e.row.hidden) found++;
-  }
-  ui.empty.hidden = !!found;
+let missedOnly = false;
+ui.allCalls.onclick = () => {
+  missedOnly = false;
+  renderPeople();
+};
+ui.missedCalls.onclick = () => {
+  missedOnly = true;
+  renderPeople();
 };
 function renderPeople() {
   ui.people.replaceChildren();
   ui.recents.replaceChildren();
+  const term =
+    activeTab === "contacts" ? ui.search.value.trim().toLowerCase() : "";
   function item(e, note) {
     const row = e.row.cloneNode(true);
     row.hidden = false;
-    row.classList.remove("selected");
+    row.className = "row";
     row.querySelector("time").remove();
     row.querySelector("b").remove();
     row.querySelector("em").textContent = note;
@@ -394,95 +581,182 @@ function renderPeople() {
   for (const e of [...dialogs.values()].sort((a, b) =>
     a.name.localeCompare(b.name),
   )) {
-    if (e.d.peer.type === "user") ui.people.append(item(e, "Message"));
+    if (e.d.peer.type === "user" && e.name.toLowerCase().includes(term)) {
+      const row = item(
+        e,
+        client
+          ? statusLabel(e.d.peer)
+          : e.row.querySelector(".online")
+            ? "online"
+            : "last seen recently",
+      );
+      if (row.querySelector(".online")) row.classList.add("available");
+      ui.people.append(row);
+    }
   }
+  ui.noContacts.hidden = !!ui.people.childElementCount;
+  ui.contactCount.textContent = ui.people.childElementCount + " contacts";
   if (client) {
+    ui.callFilters.hidden = true;
     ui.callNote.textContent = "Call history is only available in the demo.";
     return;
   }
-  for (const [id, note] of [
-    [1, "↙  Incoming · Today"],
-    [6, "↗  Outgoing · Yesterday"],
-    [5, "Missed · Yesterday"],
-    [3, "↙  Incoming · Monday"],
+  ui.allCalls.setAttribute("aria-pressed", String(!missedOnly));
+  ui.missedCalls.setAttribute("aria-pressed", String(missedOnly));
+  for (const [id, note, icon] of [
+    [1, "Incoming · Today", PhoneIncoming],
+    [6, "Outgoing · Yesterday", PhoneOutgoing],
+    [5, "Missed · Yesterday", PhoneMissed],
+    [3, "Incoming · Monday", PhoneIncoming],
   ]) {
     const e = dialogs.get(id);
-    if (!e) continue;
+    if (!e || (missedOnly && id !== 5)) continue;
     const row = item(e, note);
-    if (id === 5) row.querySelector("strong").style.color = "#e53b46";
+    row.querySelector("em").prepend(createElement(icon));
+    if (id === 5) row.classList.add("missed");
     ui.recents.append(row);
   }
 }
 const tabs = [...document.querySelectorAll("[data-tab]")];
 function tab(key) {
+  if (activeTab !== key) ui.search.value = "";
+  activeTab = key;
   for (const btn of tabs) {
     const active = btn.dataset.tab === key;
     ui[btn.dataset.tab].hidden = !active;
     if (active) {
       btn.setAttribute("aria-current", "page");
-      ui.title.textContent =
-        key === "inbox" ? "Feathergram" : btn.textContent.trim();
+      ui.title.textContent = key === "inbox" ? "Chats" : btn.textContent.trim();
     } else btn.removeAttribute("aria-current");
   }
-  ui.new.hidden = ui.find.hidden = key !== "inbox";
-  if (key === "contacts") renderPeople();
+  ui.new.hidden = ui.folders.hidden = key !== "inbox";
+  ui.new.parentElement.classList.toggle("noCompose", ui.new.hidden);
+  ui.find.hidden = key !== "inbox" && key !== "contacts";
+  ui.search.placeholder =
+    key === "contacts" ? "Search contacts" : "Search chats";
+  ui.search.setAttribute("aria-label", ui.search.placeholder);
+  if (key === "contacts" || key === "calls") renderPeople();
+  filterChats();
 }
 tabs.forEach((btn) => (btn.onclick = () => tab(btn.dataset.tab)));
-ui.new.onclick = () => tab("contacts");
+ui.new.onclick = () => {
+  tab("contacts");
+  ui.search.focus();
+};
+function saveDraft(entry) {
+  if (entry.edit) return;
+  entry.draft = ui.draft.value;
+  if (!client) entry.pref.draft = entry.draft;
+}
+let draftTimer;
+function queueDraft() {
+  if (!current) return;
+  saveDraft(current.entry);
+  if (!client) {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(persist, 300);
+  }
+}
+window.addEventListener("pagehide", () => {
+  if (!client && draftTimer) persist();
+});
 function leave() {
   if (current) {
     clearTyping();
-    current.entry.draft = ui.draft.value;
-    current.entry.distance = distance();
+    const e = current.entry;
+    saveDraft(e);
+    e.edit = null;
+    e.distance = distance();
+    e.loaded = current.seen.size;
     ui.draft.blur();
-    current.entry.row.classList.remove("selected");
+    e.row.classList.remove("selected");
+    current = null;
+    if (!client) persist();
+    update(e, e.last, e.unread);
+    filterChats();
   }
-  current = null;
-  ui.emojis.hidden = true;
-  ui.tray.hidden = true;
+  closeLookup();
+  closeMenu();
+  ui.emojis.hidden = ui.tray.hidden = ui.quoteBar.hidden = true;
   releaseImages();
   main.classList.remove("open");
-  $("h3").hidden = false;
+  ui.blank.hidden = false;
   head.hidden = ui.history.hidden = ui.composer.hidden = true;
   ui.messages.replaceChildren();
   ui.jump.hidden = true;
 }
-ui.back.onclick = leave;
+function backToList() {
+  if (history.state?.featherChat) history.back();
+  else leave();
+}
+ui.back.onclick = backToList;
+window.addEventListener("popstate", () => {
+  if (!current || history.state?.featherChat) return;
+  if (!ui.viewer.hidden) ui.dismiss.click();
+  if (!ui.details.hidden) closeCard();
+  leave();
+});
 function openChat(entry) {
   if (current?.entry === entry) return;
   leave();
+  if (innerWidth <= 700 && !history.state?.featherChat)
+    history.pushState({ featherChat: true }, "");
   if (!client) {
-    state[entry.d.peer.id].read = true;
+    entry.pref.read = true;
+    entry.pref.unread = 0;
     persist();
-    update(entry, entry.last, 0);
   }
   ui.avatar.replaceChildren(entry.row.firstChild.cloneNode(true));
   ui.presence.textContent = client
     ? statusLabel(entry.d.peer)
     : entry.d.peer.emoji
-      ? "Group · Demo"
+      ? profiles[entry.d.peer.id - 1][2]
       : entry.row.firstChild.classList.contains("online")
         ? "online"
-        : "Demo conversation";
-  current = { entry, seen: new Set(), status: ui.presence.textContent };
+        : "last seen recently";
+  current = { entry, seen: new Map(), status: ui.presence.textContent };
+  update(entry, entry.last, client ? entry.unread : 0);
+  filterChats();
   entry.row.classList.add("selected");
   ui.name.textContent = entry.name;
+  ui.back.querySelector("span").textContent = ui.title.textContent;
   ui.draft.value = entry.draft;
   main.classList.add("open");
-  $("h3").hidden = true;
+  ui.blank.hidden = true;
   head.hidden = ui.history.hidden = ui.composer.hidden = false;
   ui.older.hidden = !client;
+  ui.history.scrollTop = 0;
   showTray();
-  fitDraft();
+  showQuote();
   older();
+  if (entry.timer) showTyping(entry.d.peer.id, "typing");
+}
+
+function sender(m) {
+  if (m.isOutgoing) return "You";
+  return m.sender?.displayName || m.chat.displayName || "Unknown";
+}
+function summary(m) {
+  return m.text || (hasPhoto(m) ? "Photo" : "Media or service message");
 }
 function bubble(m) {
-  const b = node(
-    "div",
-    m.text || (hasPhoto(m) ? "" : "Media or service message"),
-    "bubble" + (m.isOutgoing ? " out" : ""),
-  );
-  b.dir = "auto";
+  const b = node("div", "", "bubble" + (m.isOutgoing ? " out" : ""));
+  b.dataset.message = m.id;
+  if (!m.isOutgoing && m.chat.type !== "user" && m.sender)
+    b.append(node("strong", sender(m), "sender"));
+  const replyId = m.replyId ?? m.replyToMessage?.id;
+  if (replyId != null) {
+    const ref =
+      current.seen.get(replyId)?.message ||
+      current.entry.d.log?.find((x) => x.id === replyId);
+    const quoted = node("button", "", "quote");
+    quoted.append(
+      node("strong", ref ? sender(ref) : "Reply"),
+      node("em", ref ? summary(ref) : "Original message unavailable"),
+    );
+    quoted.onclick = () => jumpTo(replyId);
+    b.append(quoted);
+  }
   if (hasPhoto(m)) addImage(b, m);
   if (
     !hasPhoto(m) &&
@@ -490,146 +764,351 @@ function bubble(m) {
     /^(?:\p{Extended_Pictographic}|[\uFE0F\u200D]){1,6}$/u.test(m.text)
   )
     b.classList.add("bigEmoji");
-  if (!m.isOutgoing && m.chat.type !== "user" && m.sender)
-    b.prepend(node("strong", m.sender.displayName));
-  b.append(node("time", clock.format(m.date)));
+  const body = node(
+    "span",
+    m.text || (hasPhoto(m) ? "" : summary(m)),
+    "bodyText",
+  );
+  body.dir = "auto";
+  b.append(body);
+  if (m.reaction) {
+    const r = node("button", m.reaction, "reaction");
+    r.setAttribute("aria-label", "Remove reaction");
+    r.onclick = () => reactTo(m);
+    b.append(r);
+  }
+  const time = node("time", (m.edited ? "edited " : "") + clock.format(m.date));
+  if (m.isOutgoing)
+    time.append(createElement(!client && m.read ? CheckCheck : Check));
+  b.append(time);
+  b.tabIndex = 0;
+  b.setAttribute(
+    "aria-label",
+    sender(m) + ": " + summary(m) + ". Message actions",
+  );
+  b.setAttribute("aria-haspopup", "dialog");
+  b.onclick = (ev) => {
+    if (!ev.target.closest("button")) openMenu(m);
+  };
+  b.oncontextmenu = (ev) => {
+    ev.preventDefault();
+    openMenu(m);
+  };
+  b.onkeydown = (ev) => {
+    if (ev.target === b && (ev.key === "Enter" || ev.key === " ")) {
+      ev.preventDefault();
+      openMenu(m);
+    }
+  };
   return b;
+}
+function dateKey(m) {
+  return m.date.toDateString();
+}
+function day(m) {
+  const today = new Date();
+  const label =
+    dateKey(m) === today.toDateString()
+      ? "Today"
+      : m.date.toLocaleDateString("en", {
+          month: "short",
+          day: "numeric",
+          year:
+            m.date.getFullYear() === today.getFullYear()
+              ? undefined
+              : "numeric",
+        });
+  return node("span", label, "day");
+}
+function drawPage(messages) {
+  const frag = document.createDocumentFragment();
+  let last;
+  // Register the page before rendering, so a reply can resolve its parent.
+  for (const m of messages) current.seen.set(m.id, { message: m });
+  for (const m of messages) {
+    if (!last || dateKey(last) !== dateKey(m)) frag.append(day(m));
+    const el = bubble(m);
+    current.seen.get(m.id).el = el;
+    frag.append(el);
+    last = m;
+  }
+  if (last && current.first && dateKey(last) === dateKey(current.first))
+    ui.messages.firstElementChild?.remove();
+  if (messages.length) current.first = messages[0];
+  ui.messages.prepend(frag);
 }
 async function older() {
   const s = current,
     h = ui.history,
     d = s.entry.d;
-  ui.older.disabled = true;
+  if (s.fetching) return;
+  s.fetching = ui.older.disabled = true;
   try {
-    const page = client
-      ? await client.getHistory(d.peer.inputPeer, {
-          limit: 25,
-          offset: s.offset,
-        })
-      : [...d.log].reverse();
-    if (current !== s) return;
-    const prev = h.scrollHeight;
-    for (const m of page)
-      if (!s.seen.has(m.id)) {
-        ui.messages.prepend(bubble(m));
-        s.seen.add(m.id);
-      }
-    ui.older.hidden = !page.next || page.length < 25 || s.seen.size >= 150;
-    if (!s.offset && page.length) {
-      const date = page[0].date;
-      const label =
-        date.toDateString() === new Date().toDateString()
-          ? "Today"
-          : date.toLocaleDateString("en", { month: "short", day: "numeric" });
-      ui.messages.prepend(node("span", label, "day"));
+    const firstLoad = !s.started;
+    const limit = Math.min(
+      150 - s.seen.size,
+      !client && firstLoad && s.entry.distance
+        ? Math.max(25, s.entry.loaded || 0)
+        : 25,
+    );
+    if (limit <= 0) return;
+    let page, hasNext;
+    if (client) {
+      const res = await client.getHistory(d.peer.inputPeer, {
+        limit,
+        offset: s.offset,
+      });
+      if (current !== s) return;
+      page = [...res].reverse();
+      s.offset = res.next;
+      hasNext = !!s.offset && page.length === limit;
+    } else {
+      const end = s.first ? d.log.indexOf(s.first) : d.log.length;
+      page = d.log.slice(Math.max(0, end - limit), end);
+      hasNext = end > limit;
     }
-    h.scrollTop = s.offset
-      ? h.scrollTop + h.scrollHeight - prev
-      : h.scrollHeight - (s.entry.distance || 0);
-    s.offset = page.next;
+    const anchor = ui.messages.querySelector(".bubble");
+    const before = anchor?.getBoundingClientRect().top;
+    const remaining = 150 - s.seen.size;
+    if (remaining > 0)
+      drawPage(page.filter((m) => !s.seen.has(m.id)).slice(-remaining));
+    ui.older.hidden = !hasNext || s.seen.size >= 150;
+    if (firstLoad)
+      h.scrollTop = h.scrollHeight - h.clientHeight - (s.entry.distance || 0);
+    else if (anchor) h.scrollTop += anchor.getBoundingClientRect().top - before;
+    s.started = true;
+    if (!ui.lookup.hidden) matchMessages(false);
   } catch {
+    ui.older.hidden = false;
     warn("History unavailable. Tap Earlier messages to retry.");
   } finally {
+    s.fetching = false;
     if (current === s) ui.older.disabled = false;
   }
 }
 ui.older.onclick = older;
+function removeVisible(id) {
+  const visible = current.seen.get(id)?.el;
+  if (visible) {
+    const label = visible.previousElementSibling;
+    if (
+      label?.classList.contains("day") &&
+      !visible.nextElementSibling?.classList.contains("bubble")
+    )
+      label.remove();
+    disposeBubble(visible);
+    current.seen.delete(id);
+  }
+  current.first = current.seen.get(
+    Number(ui.messages.querySelector(".bubble")?.dataset.message),
+  )?.message;
+}
+// Only resolve stored media near the viewport. Observers must release detached rows.
+const localPhotos = new IntersectionObserver(
+  (entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting || !target.isConnected) continue;
+      localPhotos.unobserve(target);
+      target.loadPhoto?.();
+    }
+  },
+  { root: ui.history, rootMargin: "350px 0px" },
+);
+function discardPhoto(el) {
+  localPhotos.unobserve(el);
+  const src = el.querySelector("img")?.src;
+  if (src?.startsWith("blob:")) URL.revokeObjectURL(src);
+}
+function disposeBubble(el) {
+  const photo = el.querySelector(".photo");
+  if (photo) discardPhoto(photo);
+  el.remove();
+}
 function receive(m) {
   if (!dialogs.has(m.chat.id)) add({ peer: m.chat });
   const e = dialogs.get(m.chat.id);
-  if (e.last?.id !== m.id) {
-    update(
-      e,
-      m,
-      Number(e.count.textContent) +
-        Number(!m.isOutgoing && current?.entry !== e),
-    );
-    ui.list.prepend(e.row);
-    ui.search.oninput();
+  if (e.last?.id !== m.id && (!client || !e.last || m.id > e.last.id)) {
+    const count = e.unread + Number(!m.isOutgoing && current?.entry !== e);
+    update(e, m, count);
+    if (!client) e.pref.unread = count;
+    orderChats();
   }
   if (current?.entry !== e || current.seen.has(m.id)) return;
-  const h = ui.history,
-    follow = m.isOutgoing || h.scrollHeight - h.scrollTop - h.clientHeight < 70;
+  const follow = m.isOutgoing || distance() < 70;
   if (!m.isOutgoing) clearTyping();
+  const end = ui.messages.lastElementChild;
+  if (
+    !end ||
+    dateKey(current.seen.get(Number(end.dataset.message)).message) !==
+      dateKey(m)
+  )
+    ui.messages.append(day(m));
   const fresh = bubble(m);
   fresh.classList.add("fresh");
   ui.messages.append(fresh);
-  current.seen.add(m.id);
-  if (ui.messages.childElementCount > 150) {
-    const src = ui.messages.firstElementChild.querySelector("img")?.src;
-    if (src?.startsWith("blob:")) URL.revokeObjectURL(src);
-    ui.messages.firstChild.remove();
+  current.seen.set(m.id, { el: fresh, message: m });
+  current.first ??= m;
+  if (current.seen.size > 150) {
+    const old = ui.messages.querySelector(".bubble");
+    current.seen.delete(Number(old.dataset.message));
+    disposeBubble(old);
+    if (
+      ui.messages.firstElementChild?.nextElementSibling?.classList.contains(
+        "day",
+      )
+    )
+      ui.messages.firstElementChild.remove();
+    current.first = current.seen.get(
+      Number(ui.messages.querySelector(".bubble").dataset.message),
+    ).message;
     ui.older.hidden = true;
   }
-  if (follow) h.scrollTop = h.scrollHeight;
+  if (!ui.lookup.hidden) matchMessages(false);
+  if (follow) bottom();
+}
+function addDemoMessage(entry, record) {
+  const { d, pref } = entry;
+  const m = { ...record, chat: d.peer, isOutgoing: !record.incoming };
+  d.log.push(m);
+  d.lastMessage = m;
+  pref.extra.push(record);
+  if (pref.extra.length > 145) {
+    const old = pref.extra.shift();
+    if (old.imageKey)
+      del(old.imageKey, store).catch(() => warn("Could not clear old photo."));
+    if (pref.reactions) delete pref.reactions[old.id];
+    const index = d.log.findIndex((x) => x.id === old.id);
+    if (index >= 0) d.log.splice(index, 1);
+    if (current?.entry === entry && current.seen.has(old.id)) {
+      removeVisible(old.id);
+      if (entry.edit?.id === old.id || entry.reply?.id === old.id)
+        cancelQuote();
+    }
+  }
+  receive(m);
+  persist();
+}
+function stopReply(e) {
+  clearTimeout(e.timer);
+  e.timer = e.pending = null;
+}
+function simulateReply(e, record) {
+  if (!ui.autoReply.checked) return;
+  stopReply(e);
+  const id = e.d.peer.id;
+  if (current?.entry === e) showTyping(id, "typing", 4000);
+  e.pending = record;
+  e.timer = setTimeout(() => {
+    stopReply(e);
+    if (!e.pref.extra.includes(record)) return;
+    const responses = [
+      [
+        "I’ll bring coffee ☕️",
+        "See you by the boathouse!",
+        "Sounds good to me 🌿",
+      ],
+      ["Sam: I’ll send the route tonight 🚲", "Lily: See you there!"],
+      ["عالیه، می‌بینمت 😊", "مرسی، خبرم کن!"],
+      ["Lily: I’ll take a look now.", "Sam: Love it!"],
+    ][id - 1] || [
+      "Sounds good!",
+      "Thanks for letting me know 😊",
+      "Talk soon!",
+    ];
+    const count = e.pref.extra.filter((x) => x.incoming).length;
+    for (const item of e.pref.extra) if (!item.incoming) item.read = true;
+    for (const m of e.d.log)
+      if (m.isOutgoing && m.id > 3) {
+        m.read = true;
+        if (current?.entry === e)
+          current.seen
+            .get(m.id)
+            ?.el.querySelector("time svg")
+            ?.replaceWith(createElement(CheckCheck));
+      }
+    addDemoMessage(e, {
+      id: ++e.pref.sequence,
+      incoming: true,
+      date: new Date(),
+      text: record.imageKey
+        ? "Love this photo! 📷"
+        : responses[count % responses.length],
+    });
+  }, 2300);
 }
 ui.composer.onsubmit = async (ev) => {
   ev.preventDefault();
-  const s = current,
-    d = s.entry.d,
-    text = ui.draft.value.trim();
-  const image = s.entry.image;
-  if ((!text && !image) || s.entry.sending) return;
+  const s = current;
+  if (!s) return;
+  const e = s.entry,
+    d = e.d,
+    text = ui.draft.value.trim(),
+    image = e.image;
+  if ((!text && !image) || e.sending || e.preparing) return;
   if (image && text.length > 1024)
     return warn("Shorten the caption to 1,024 characters.");
-  if (image) {
-    ui.send.disabled = true;
-    ui.attach.disabled = true;
-    ui.remove.disabled = true;
+  if (e.edit) {
+    if (!e.pref.extra.some((x) => x.id === e.edit.id)) {
+      cancelQuote();
+      return warn("This message is no longer available.");
+    }
+    e.edit.text = text;
+    e.edit.edited = true;
+    const record = e.pref.extra.find((x) => x.id === e.edit.id);
+    Object.assign(record, { text, edited: true });
+    const target = e.edit;
+    cancelQuote();
+    refresh(target);
+    update(e, e.last, e.unread);
+    persist();
+    return;
   }
-  s.entry.sending = true;
+  e.sending = true;
+  showTray();
+  const replyId = e.reply?.id;
   try {
-    const m = client
-      ? image
+    let m, record;
+    if (client) {
+      const params = replyId == null ? {} : { replyTo: replyId };
+      m = image
         ? await client.sendMedia(
             d.peer.inputPeer,
             { type: "photo", file: asFile(image) },
-            { caption: text },
+            { caption: text, ...params },
           )
-        : await client.sendText(d.peer.inputPeer, text)
-      : {
-          id: d.lastMessage.id + 1,
-          chat: d.peer,
-          text,
-          date: new Date(),
-          isOutgoing: true,
-        };
-    if (!client) {
+        : await client.sendText(d.peer.inputPeer, text, params);
+      if (image) sentPhoto.set(m, image);
+    } else {
+      const id = ++e.pref.sequence;
+      record = { id, text, date: new Date(), replyId };
       if (image) {
-        sentPhoto.set(m, image);
-        m.imageKey = d.peer.id + "-" + m.id;
-        await set(m.imageKey, await image.arrayBuffer(), store);
+        record.imageKey = d.peer.id + "-" + id;
+        await set(record.imageKey, await image.arrayBuffer(), store);
       }
-      d.log.push(m);
-      d.lastMessage = m;
-      const extra = state[d.peer.id].extra;
-      extra.push({ text, id: m.id, date: m.date, imageKey: m.imageKey });
-      if (extra.length > 145) {
-        const old = extra.shift();
-        if (old.imageKey) del(old.imageKey, store);
-        d.log.splice(3, 1);
-      }
-      persist();
     }
-    if (image) {
-      if (client) sentPhoto.set(m, image);
-      s.entry.image = null;
-      if (current?.entry === s.entry) showTray();
+    e.reply = null;
+    e.image = null;
+    if (e.draft.trim() === text) e.draft = "";
+    if (!client) e.pref.draft = e.draft;
+    if (current?.entry === e) {
+      if (ui.draft.value.trim() === text) ui.draft.value = "";
+      ui.emojis.hidden = true;
+      showQuote();
+      showTray();
     }
-    ui.emojis.hidden = true;
-    if (current?.entry === s.entry && ui.draft.value.trim() === text)
-      ui.draft.value = "";
-    if (s.entry.draft.trim() === text) s.entry.draft = "";
-    if (current?.entry === s.entry) fitDraft();
-    receive(m);
-    if (!client && current === s) showTyping(d.peer.id, "typing", 2600);
+    if (client) receive(m);
+    else {
+      addDemoMessage(e, record);
+      simulateReply(e, record);
+    }
   } catch {
     warn("Could not send. Your draft is saved in this tab.");
   } finally {
-    s.entry.sending = false;
-    if (current?.entry === s.entry) showTray();
+    e.sending = false;
+    if (current?.entry === e) showTray();
   }
 };
+
 window.addEventListener("offline", () => warn("You’re offline."));
 const distance = () =>
   Math.max(
@@ -639,6 +1118,13 @@ const distance = () =>
 function bottom() {
   ui.history.scrollTop = ui.history.scrollHeight;
 }
+function placeJump() {
+  const gap =
+    ui.thread.getBoundingClientRect().bottom -
+    ui.history.getBoundingClientRect().bottom;
+  ui.jump.style.bottom = gap + 10 + "px";
+}
+new ResizeObserver(placeJump).observe(ui.history);
 ui.history.onscroll = () => (ui.jump.hidden = !current || distance() < 100);
 ui.jump.onclick = bottom;
 function fitDraft() {
@@ -647,10 +1133,14 @@ function fitDraft() {
   ui.draft.style.height = Math.min(98, ui.draft.scrollHeight + 2) + "px";
   ui.send.disabled =
     !!current?.entry.sending ||
+    !!current?.entry.preparing ||
     (!current?.entry.image && !ui.draft.value.trim());
   if (follow) bottom();
 }
-ui.draft.oninput = fitDraft;
+ui.draft.oninput = () => {
+  fitDraft();
+  queueDraft();
+};
 ui.send.onpointerdown = (e) => {
   if (document.activeElement === ui.draft) e.preventDefault();
 };
@@ -671,6 +1161,11 @@ function resize() {
   const follow = distance() < 65;
   main.style.height = h + "px";
   main.style.top = (viewport?.offsetTop || 0) + "px";
+  document.body.style.setProperty("--view-height", h + "px");
+  document.body.style.setProperty(
+    "--view-offset",
+    (viewport?.offsetTop || 0) + "px",
+  );
   if (follow && current) bottom();
 }
 window.visualViewport?.addEventListener("resize", resize);
@@ -682,7 +1177,7 @@ function toggleEnter() {
   ui.draft.setAttribute("enterkeyhint", ui.enterKey.checked ? "send" : "enter");
 }
 ui.enterKey.checked = localStorage.getItem("enterKey") !== "false";
-ui.enterKey.addEventListener("ionChange", toggleEnter);
+ui.enterKey.addEventListener("change", toggleEnter);
 toggleEnter();
 let previous;
 function showProxy() {
@@ -693,7 +1188,7 @@ function showProxy() {
     ? "Enter a trusted WSS relay host using the Feathergram Worker protocol. SOCKS5 and MTProxy are not supported."
     : "Connect directly to Telegram from this device.";
 }
-ui.proxy.addEventListener("ionChange", showProxy);
+ui.proxy.addEventListener("change", showProxy);
 for (const button of document.querySelectorAll(".connection"))
   button.onclick = () => {
     previous = button;
@@ -715,12 +1210,15 @@ ui.shade.onclick = (e) => {
 };
 document.onkeydown = (e) => {
   if (e.key === "Escape") {
-    if (!ui.viewer.hidden) ui.dismiss.click();
+    if (!ui.menu.hidden) closeMenu();
+    else if (!ui.viewer.hidden) ui.dismiss.click();
     else if (!ui.profile.hidden) ui.discard.click();
     else if (!ui.details.hidden) ui.cardClose.click();
     else if (!ui.emojis.hidden) ui.smile.click();
     else if (!ui.shade.hidden) ui.close.click();
-    else if (current) leave();
+    else if (!ui.lookup.hidden) closeLookup();
+    else if (!ui.quoteBar.hidden) cancelQuote();
+    else if (current) backToList();
   }
 };
 ui.network.onsubmit = (e) => {
@@ -744,8 +1242,8 @@ function picture(url, alt = "") {
   return img;
 }
 function releaseImages() {
-  for (const img of ui.messages.querySelectorAll("img"))
-    if (img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
+  for (const photo of ui.messages.querySelectorAll(".photo"))
+    discardPhoto(photo);
   clearPreview();
 }
 function clearPreview() {
@@ -875,6 +1373,8 @@ function openCard(self) {
     : demo
       ? demo[1]
       : "Loading…";
+  ui.chatTools.hidden = !!(client || self);
+  if (!ui.chatTools.hidden) chatTools();
   ui.resume.textContent = self ? "Edit profile" : "Message";
   ui.resume.onclick = () => {
     closeCard();
@@ -927,10 +1427,16 @@ ui.peerName.onclick = ui.avatar.onclick = () => openCard(false);
 function addImage(b, m) {
   const button = node("button", "View photo", "photo");
   button.setAttribute("aria-label", "View photo");
-  b.prepend(button);
+  b.append(button);
   function display(src) {
     const img = picture(src, "Photo");
     img.loading = "lazy";
+    img.onerror = () => {
+      if (!button.isConnected) return;
+      button.classList.remove("loaded");
+      button.textContent = "Tap to retry";
+      button.onclick = () => (m.sample ? display(sample(m.sample)) : load());
+    };
     button.classList.add("loaded");
     button.replaceChildren(img);
     button.onclick = () => view(src);
@@ -945,15 +1451,24 @@ function addImage(b, m) {
       if (!data) throw Error();
       if (button.isConnected) display(toURL(data));
     } catch {
+      button.onclick = load;
       button.textContent = "Tap to retry";
       warn("Could not open photo.");
     } finally {
       button.disabled = false;
     }
   }
-  if (m.sample) display(sample(m.sample));
-  else if (sentPhoto.has(m)) display(toURL(sentPhoto.get(m)));
-  else if (m.imageKey) load();
+  if (m.imageKey || m.sample) {
+    button.classList.add("loaded");
+    button.loadPhoto = () => {
+      if (!button.loadPhoto) return;
+      button.loadPhoto = null;
+      if (m.sample) display(sample(m.sample));
+      else load();
+    };
+    button.onclick = button.loadPhoto;
+    localPhotos.observe(button);
+  } else if (sentPhoto.has(m)) display(toURL(sentPhoto.get(m)));
   else {
     button.textContent = m.media.hasSpoiler ? "Reveal photo" : "Download photo";
     button.onclick = load;
@@ -963,7 +1478,8 @@ function showTray() {
   const follow = distance() < 65;
   const entry = current.entry;
   ui.tray.hidden = !entry.image;
-  ui.attach.disabled = ui.remove.disabled = !!entry.sending;
+  ui.remove.disabled = !!entry.sending;
+  ui.attach.disabled = !!(entry.sending || entry.preparing || entry.edit);
   if (!entry.image) clearPreview();
   else if (!ui.thumb.hasAttribute("src")) ui.thumb.src = toURL(entry.image);
   ui.draft.placeholder = entry.image ? "Add a caption" : "Message";
@@ -980,16 +1496,18 @@ ui.picker.onchange = async () => {
     chat = current;
   if (!file || !chat) return;
   ui.picker.value = "";
-  ui.attach.disabled = true;
+  chat.entry.preparing = true;
+  showTray();
   try {
     const blob = await prepare(file);
-    if (chat !== current) return;
+    if (chat.entry !== current?.entry) return;
     clearPreview();
     chat.entry.image = blob;
   } catch (e) {
     warn(e.message);
   } finally {
-    if (chat === current) showTray();
+    chat.entry.preparing = false;
+    if (chat.entry === current?.entry) showTray();
   }
 };
 for (const emoji of "😂 🥹 😍 🥰 😎 🤩 😅 😭 😘 🤍 ❤️ 🔥 👍 👏 🙌 🤝 🫶 ✨ 💫 🌈 🦋 🌷 🍓 ☕️ 🎉 💌 🧸 🪐".split(
@@ -998,9 +1516,13 @@ for (const emoji of "😂 🥹 😍 🥰 😎 🤩 😅 😭 😘 🤍 ❤️ �
   const btn = node("button", emoji);
   btn.onclick = () => {
     const el = ui.draft;
-    if (el.value.length + emoji.length > 4096) return;
+    if (
+      el.value.length + emoji.length - (el.selectionEnd - el.selectionStart) >
+      4096
+    )
+      return;
     el.setRangeText(emoji, el.selectionStart, el.selectionEnd, "end");
-    fitDraft();
+    ui.draft.oninput();
   };
   ui.emojis.append(btn);
 }
@@ -1087,6 +1609,7 @@ ui.edit.onclick = () => {
     : "Demo profile · Saved only on this device";
   ui.profile.hidden = false;
   ui.editor.scrollTop = 0;
+  ui.discard.focus({ preventScroll: true });
 };
 ui.change.onclick = () => ui.portrait.click();
 ui.portrait.onchange = async () => {
@@ -1109,6 +1632,7 @@ ui.portrait.onchange = async () => {
 ui.discard.onclick = () => {
   resetChoice();
   ui.profile.hidden = true;
+  ui.edit.focus({ preventScroll: true });
 };
 ui.editor.onsubmit = async (e) => {
   e.preventDefault();
@@ -1233,7 +1757,297 @@ ui.probe.onclick = () => {
     done(false);
   }
 };
+let menuTarget;
+function closeMenu() {
+  ui.menu.hidden = true;
+  menuTarget = null;
+}
+function openMenu(m) {
+  const e = current.entry;
+  if (e.sending || e.preparing) return;
+  menuTarget = m;
+  ui.menu.hidden = false;
+  ui.copy.hidden = !m.text;
+  ui.editText.hidden = !!(
+    client ||
+    !m.isOutgoing ||
+    m.id <= 3 ||
+    hasPhoto(m) ||
+    e.image
+  );
+  ui.deleteText.hidden = ui.react.hidden = !!client;
+  for (const btn of ui.react.children)
+    btn.setAttribute("aria-pressed", String(btn.textContent === m.reaction));
+  ui.reply.focus({ preventScroll: true });
+}
+ui.cancelMenu.onclick = closeMenu;
+ui.menu.onclick = (ev) => {
+  if (ev.target === ui.menu) closeMenu();
+};
+function refresh(m) {
+  const item = current.seen.get(m.id);
+  if (!item) return;
+  const follow = distance() < 65;
+  const el = bubble(m);
+  item.el.replaceWith(el);
+  disposeBubble(item.el);
+  item.el = el;
+  if (follow) bottom();
+  if (!ui.lookup.hidden) matchMessages(false);
+}
+function reactTo(m, emoji) {
+  const prefs = current.entry.pref;
+  prefs.reactions ??= {};
+  if (!emoji || emoji === m.reaction) {
+    delete prefs.reactions[m.id];
+    delete m.reaction;
+  } else prefs.reactions[m.id] = m.reaction = emoji;
+  persist();
+  closeMenu();
+  refresh(m);
+}
+for (const emoji of ["❤️", "👍", "🔥", "😂", "🥰", "👏"]) {
+  const btn = node("button", emoji);
+  btn.onclick = () => reactTo(menuTarget, emoji);
+  ui.react.append(btn);
+}
+function showQuote() {
+  const e = current.entry,
+    target = e.edit || e.reply;
+  ui.quoteBar.hidden = !target;
+  if (target) {
+    ui.replyName.textContent = e.edit
+      ? "Edit message"
+      : "Reply to " + sender(target);
+    ui.replyText.textContent = summary(target);
+  }
+  ui.attach.disabled = !!(e.sending || e.preparing || e.edit);
+  ui.send.setAttribute("aria-label", e.edit ? "Save edit" : "Send");
+}
+function cancelQuote() {
+  const e = current.entry;
+  if (e.edit) ui.draft.value = e.draft;
+  e.reply = e.edit = null;
+  showQuote();
+  fitDraft();
+}
+ui.cancelQuote.onclick = cancelQuote;
+function composeAction(edit) {
+  const e = current.entry,
+    target = menuTarget,
+    follow = distance() < 65;
+  closeMenu();
+  cancelQuote();
+  if (edit) {
+    e.edit = target;
+    ui.draft.value = target.text;
+  } else e.reply = target;
+  showQuote();
+  fitDraft();
+  if (follow) bottom();
+  ui.draft.focus({ preventScroll: true });
+}
+ui.reply.onclick = () => composeAction(false);
+ui.editText.onclick = () => composeAction(true);
+ui.copy.onclick = async () => {
+  const text = menuTarget.text;
+  closeMenu();
+  try {
+    await navigator.clipboard.writeText(text);
+    warn("Text copied");
+  } catch {
+    warn("Could not copy. Check clipboard permissions.");
+  }
+};
+ui.deleteText.onclick = () => {
+  const m = menuTarget;
+  closeMenu();
+  if (!confirm("Delete this demo message from this device?")) return;
+  const e = current.entry,
+    { pref, d } = e;
+  const record = pref.extra.find((x) => x.id === m.id);
+  if (record) {
+    pref.extra.splice(pref.extra.indexOf(record), 1);
+    if (m.imageKey)
+      del(m.imageKey, store).catch(() =>
+        warn("Could not delete the photo data."),
+      );
+    if (record === e.pending) {
+      stopReply(e);
+      clearTyping();
+    }
+  } else (pref.deleted ??= []).push(m.id);
+  if (pref.reactions) delete pref.reactions[m.id];
+  if (e.edit === m || e.reply === m) cancelQuote();
+  removeVisible(m.id);
+  d.log.splice(d.log.indexOf(m), 1);
+  d.lastMessage = d.log[d.log.length - 1];
+  for (const { message } of current.seen.values())
+    if (message.replyId === m.id) refresh(message);
+  if (!current.first && d.log.length) older();
+  update(e, d.lastMessage, 0);
+  orderChats();
+  if (!ui.lookup.hidden) matchMessages(false);
+  persist();
+};
+function jumpTo(id) {
+  const el = current.seen.get(id)?.el;
+  if (!el) return warn("Original message is not loaded.");
+  el.scrollIntoView({ block: "center" });
+  el.classList.add("flash");
+  setTimeout(() => el.classList.remove("flash"), 1100);
+}
+let matches = [],
+  matchIndex = 0;
+function closeLookup() {
+  ui.lookup.hidden = true;
+  ui.query.value = "";
+  for (const el of matches) el.classList.remove("match");
+  matches = [];
+}
+function highlightMatch(scroll) {
+  for (const el of matches) el.classList.remove("match");
+  const el = matches[matchIndex];
+  ui.matchCount.textContent = ui.query.value.trim()
+    ? el
+      ? matchIndex + 1 + " / " + matches.length
+      : "0 results"
+    : "";
+  ui.prev.disabled = ui.next.disabled = matches.length < 2;
+  if (el) {
+    el.classList.add("match");
+    if (scroll) el.scrollIntoView({ block: "center" });
+  }
+}
+function matchMessages(scroll = true) {
+  for (const el of matches) el.classList.remove("match");
+  const term = ui.query.value.trim().toLowerCase();
+  matches = term
+    ? [...ui.messages.querySelectorAll(".bubble")].filter((el) =>
+        el.querySelector(".bodyText").textContent.toLowerCase().includes(term),
+      )
+    : [];
+  matchIndex = Math.max(matches.length - 1, 0);
+  highlightMatch(scroll);
+}
+ui.findMessage.onclick = () => {
+  if (!ui.lookup.hidden) return closeLookup();
+  ui.lookup.hidden = false;
+  ui.emojis.hidden = true;
+  ui.query.placeholder = "Search loaded messages";
+  ui.query.focus();
+  matchMessages();
+};
+ui.closeSearch.onclick = closeLookup;
+ui.query.oninput = () => matchMessages();
+ui.prev.onclick = () => {
+  matchIndex = (matchIndex + matches.length - 1) % matches.length;
+  highlightMatch(true);
+};
+ui.next.onclick = () => {
+  matchIndex = (matchIndex + 1) % matches.length;
+  highlightMatch(true);
+};
+ui.query.onkeydown = (ev) => {
+  if (ev.key === "Enter") {
+    ev.preventDefault();
+    ui.next.click();
+  }
+};
+const getDark = () => document.body.classList.contains("dark");
+function appearance() {
+  document.body.classList.toggle("dark", ui.dark.checked);
+  document.querySelector('meta[name="theme-color"]').content = getDark()
+    ? "#17212b"
+    : "#ffffff";
+  document.body.style.setProperty("--message-size", ui.fontSize.value + "px");
+  ui.fontLabel.textContent = ui.fontSize.value + " px";
+}
+ui.dark.checked = localStorage.getItem("dark") === "true";
+ui.fontSize.value = localStorage.getItem("fontSize") || "16";
+ui.dark.onchange = () => {
+  localStorage.setItem("dark", ui.dark.checked);
+  appearance();
+};
+ui.fontSize.oninput = () => {
+  const follow = distance() < 70;
+  localStorage.setItem("fontSize", ui.fontSize.value);
+  appearance();
+  if (follow) bottom();
+};
+appearance();
+function chatTools() {
+  const pref = current.entry.pref;
+  ui.pin.lastElementChild.textContent = pref.pinned ? "Unpin chat" : "Pin chat";
+  ui.mute.lastElementChild.textContent = pref.muted ? "Unmute" : "Mute";
+}
+function toggleChat(key) {
+  const e = current.entry;
+  e.pref[key] = !e.pref[key];
+  chatTools();
+  persist();
+  update(e, e.last, e.unread);
+  orderChats();
+}
+ui.pin.onclick = () => toggleChat("pinned");
+ui.mute.onclick = () => toggleChat("muted");
+let startTouch;
+ui.history.addEventListener(
+  "touchstart",
+  (ev) => {
+    const pt = ev.touches[0];
+    startTouch =
+      ev.touches.length === 1 && pt.clientX < 38 && innerWidth <= 700
+        ? pt
+        : null;
+  },
+  { passive: true },
+);
+ui.history.addEventListener(
+  "touchend",
+  (ev) => {
+    const pt = ev.changedTouches[0];
+    if (
+      startTouch &&
+      pt.clientX - startTouch.clientX > 85 &&
+      Math.abs(pt.clientY - startTouch.clientY) < 40
+    )
+      backToList();
+    startTouch = null;
+  },
+  { passive: true },
+);
+
+// Keep keyboard navigation within the active sheet on older Safari without inert.
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Tab") return;
+  const sheet = [ui.viewer, ui.menu, ui.profile, ui.details, ui.shade].find(
+    (x) => !x.hidden,
+  );
+  if (!sheet) return;
+  const focusable = [...sheet.querySelectorAll("button,input,textarea")].filter(
+    (x) => !x.disabled && x.offsetWidth,
+  );
+  if (!focusable.length) return;
+  const i = focusable.indexOf(document.activeElement);
+  if (
+    i === -1 ||
+    (!ev.shiftKey && i === focusable.length - 1) ||
+    (ev.shiftKey && i === 0)
+  ) {
+    ev.preventDefault();
+    focusable[ev.shiftKey ? focusable.length - 1 : 0].focus();
+  }
+});
+if (history.state?.featherChat) history.replaceState(null, "");
 const saved = localStorage.getItem("app");
-if (saved) connect(JSON.parse(saved));
+if (new URLSearchParams(location.search).get("demo") === "1") ui.demo.click();
+else if (saved) {
+  try {
+    connect(JSON.parse(saved));
+  } catch {
+    ui.status.textContent = "Saved settings unavailable. Sign in again.";
+  }
+}
 if (import.meta.env.PROD && "serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js").catch(() => {});

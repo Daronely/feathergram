@@ -1,3 +1,4 @@
+import { testDemo } from "./demo.test.mjs";
 import { chromium, webkit } from "playwright-core";
 import { preview } from "vite";
 import assert from "node:assert/strict";
@@ -23,8 +24,16 @@ const browser = process.env.WEBKIT
       executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
     });
 try {
-  for (const width of [320, 375, 1280]) {
-    const p = await browser.newPage({ viewport: { width, height: 667 } });
+  await testDemo(browser, server.resolvedUrls.local[0]);
+  for (const width of [320, 375, 360, 1280]) {
+    const p = await browser.newPage({
+      viewport: {
+        width,
+        height: width === 320 ? 568 : width === 360 ? 800 : 667,
+      },
+      hasTouch: width < 701,
+      isMobile: width < 701,
+    });
     p.setDefaultTimeout(10000);
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
@@ -43,10 +52,19 @@ try {
     await p.click("#login");
     await p.click("#cancel");
     await p.click("#demo");
+    await p.click("[data-filter=unread]");
+    assert.equal(await p.locator("#list .row:visible").count(), 4);
+    await p.click("[data-filter=group]");
+    assert.equal(await p.locator("#list .row:visible").count(), 3);
+    await p.click("[data-filter=all]");
     await p.click("[data-tab=calls]");
     assert.equal(await p.locator("#recents button").count(), 4);
+    await p.click("#missedCalls");
+    assert.equal(await p.locator("#recents button").count(), 1);
     await p.click("[data-tab=contacts]");
     assert.equal(await p.locator("#people button").count(), 7);
+    await p.fill("#search", "theo");
+    assert.equal(await p.locator("#people button").count(), 1);
     await p.click("[data-tab=inbox]");
     await p.fill("#search", "maya");
     assert.equal(await p.locator("#list .row:visible").count(), 1);
@@ -64,18 +82,30 @@ try {
     await p.click("#resume");
     await p.fill("#draft", "<b>Plain text</b>");
     await p.click("#send");
-    assert.equal(await p.locator(".bubble").count(), 4);
+    assert.equal(await p.locator(".bubble").count(), 7);
     assert.equal(await p.locator(".bubble b").count(), 0);
     assert.equal(await p.locator(".typing i").count(), 3);
     await p.click("#back");
+    await p.waitForSelector("#list .row:visible b:visible");
+    assert.equal(await p.textContent("#list .row:visible b"), "1");
     await p.click("#list .row:visible");
-    assert.equal(await p.locator(".bubble").count(), 4);
+    assert.equal(await p.locator(".bubble").count(), 8);
+    assert.match(await p.locator(".bubble").last().innerText(), /coffee/);
+    await p.click("#findMessage");
+    await p.fill("#query", "Lake");
+    assert.equal(await p.textContent("#matchCount"), "2 / 2");
+    await p.fill("#query", "not-in-history");
+    assert.equal(await p.textContent("#matchCount"), "0 results");
+    await p.click("#closeSearch");
     await p.click("#back");
     if (width === 375) {
-      await p.click("#list .row:visible");
+      await p.click("[data-tab=settings]");
+      await p.click("#autoReply");
+      await p.click("[data-tab=inbox]");
+      await p.click("#list .row:first-child");
       await p.fill("#draft", "سلام");
       await p.press("#draft", "Enter");
-      assert.equal(await p.locator(".bubble").count(), 5);
+      assert.equal(await p.locator(".bubble").count(), 9);
       await p.evaluate(() => {
         for (let i = 0; i < 18; i++) {
           const d = document.querySelector("#draft");
@@ -85,7 +115,9 @@ try {
         }
       });
       await p.setViewportSize({ width, height: 360 });
-      await p.waitForTimeout(300);
+      await p.waitForFunction(
+        () => document.querySelector("main").clientHeight <= 361,
+      );
       const gap = () =>
         p
           .locator("#history")
@@ -127,6 +159,7 @@ try {
       await p.reload();
       await p.click("#demo");
       await p.click("#list .row:first-child");
+      assert.equal(await p.locator(".bubble").count(), 25);
       assert.ok(
         (await p.locator("#messages").innerText()).includes("Stay here"),
       );

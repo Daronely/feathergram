@@ -18,11 +18,11 @@
       <article>
         <img class="hero" src="./flight.svg" alt="" />
         <h1>Feathergram</h1>
-        <p id="intro">A lighter way to use Telegram.</p>
+        <p id="intro">A lightweight, unofficial Telegram client.</p>
         <div id="actions">
-          <button id="login" class="primary">
+          <button id="login">
             Sign in with Telegram <i data-icon="ArrowRight"></i></button
-          ><button id="demo">
+          ><button id="demo" class="primary">
             <i data-icon="MessagesSquare"></i>Explore demo chats
           </button>
         </div>
@@ -71,14 +71,14 @@
         ><button class="connection">
           <i data-icon="SlidersHorizontal"></i>Connection settings
         </button>
-        <small>Unofficial client · Use a trusted device</small>
+        <small>Your demo stays on this device</small>
       </article>
     </section>
     <main hidden>
       <aside>
         <header class="top">
           <button id="myPhoto" aria-label="My profile"></button>
-          <h2 id="title">Feathergram</h2>
+          <h2 id="title">Chats</h2>
           <span id="mode" hidden>Demo</span
           ><button aria-label="Choose a conversation" id="new">
             <i data-icon="SquarePen"></i>
@@ -89,9 +89,17 @@
           ><input
             id="search"
             type="search"
-            placeholder="Search"
+            placeholder="Search chats"
             aria-label="Search loaded chats"
           />
+        </div>
+        <div id="folders" aria-label="Chat filters" role="group">
+          <button data-filter="all" aria-pressed="true">All Chats</button>
+          <button data-filter="unread" aria-pressed="false">
+            Unread <span id="unreadTotal" hidden></span>
+          </button>
+          <button data-filter="user" aria-pressed="false">Personal</button>
+          <button data-filter="group" aria-pressed="false">Groups</button>
         </div>
         <div class="content" id="inbox">
           <div id="list"></div>
@@ -99,10 +107,20 @@
           <button id="more">Load more chats</button>
         </div>
         <div class="content" id="contacts" hidden>
-          <p>People from your loaded chats</p>
+          <h4 id="contactCount"></h4>
+          <p id="noContacts" hidden>No matching contacts</p>
           <div id="people"></div>
         </div>
         <div class="content" id="calls" hidden>
+          <div
+            class="segmented"
+            id="callFilters"
+            role="group"
+            aria-label="Filter calls"
+          >
+            <button aria-pressed="true" id="allCalls">All</button
+            ><button aria-pressed="false" id="missedCalls">Missed</button>
+          </div>
           <div id="recents"></div>
           <p id="callNote">Demo call history · Tap a name to message</p>
         </div>
@@ -114,20 +132,49 @@
               ><span class="editLabel">Edit profile</span></span
             ><i data-icon="ChevronRight"></i>
           </button>
+          <h4>Appearance</h4>
           <section class="group">
-            <button class="connection">
-              <i data-icon="SlidersHorizontal"></i>Connection settings
-            </button>
+            <label class="switch"
+              ><i data-icon="Moon"></i>Dark mode<input
+                type="checkbox"
+                role="switch"
+                id="dark"
+            /></label>
+            <div class="tune">
+              <label for="fontSize"
+                >Message size <output id="fontLabel"></output
+              ></label>
+              <input id="fontSize" type="range" min="14" max="22" step="1" />
+            </div>
             <div class="tune">
               <label for="intensity">Motion <output id="amount"></output></label
               ><input id="intensity" type="range" min="0" max="100" step="5" />
             </div>
             <div class="themes" aria-label="Chat wallpaper">
-              <button data-theme="sky">Sky</button
+              <button data-theme="sky">Meadow</button
               ><button data-theme="peach">Peach</button
-              ><button data-theme="mint">Mint</button>
+              ><button data-theme="mint">Sky</button>
             </div>
-            <ion-toggle mode="ios" id="enterKey">Enter to send</ion-toggle>
+          </section>
+          <h4>Chat settings</h4>
+          <section class="group">
+            <label class="switch"
+              ><i data-icon="CornerDownLeft"></i>Enter to send<input
+                type="checkbox"
+                id="enterKey"
+                role="switch"
+            /></label>
+            <label class="switch" id="autoRow" hidden
+              ><i data-icon="MessageCircle"></i>Demo replies<input
+                type="checkbox"
+                role="switch"
+                id="autoReply"
+            /></label>
+            <button class="connection">
+              <i data-icon="SlidersHorizontal"></i>Connection settings<i
+                data-icon="ChevronRight"
+              ></i>
+            </button>
           </section>
           <p id="storage">
             Your session stays on this device until you sign out or clear site
@@ -138,7 +185,7 @@
         </div>
         <nav aria-label="Main">
           <button data-tab="contacts">
-            <i data-icon="ContactRound"></i>Contacts</button
+            <i data-icon="UserRound"></i>Contacts</button
           ><button data-tab="calls"><i data-icon="Phone"></i>Calls</button
           ><button data-tab="inbox" aria-current="page">
             <i data-icon="MessagesSquare"></i>Chats<span
@@ -151,16 +198,39 @@
         </nav>
       </aside>
       <section id="thread">
-        <h3>Select a conversation</h3>
+        <div id="blank">
+          <img src="./flight.svg" alt="" />
+          <h3>Select a conversation</h3>
+        </div>
         <header hidden>
           <button id="back" aria-label="Back">
-            <i data-icon="ChevronLeft"></i>
+            <i data-icon="ChevronLeft"></i><span>Chats</span>
           </button>
           <button id="peerName" aria-label="View profile">
             <strong id="name"></strong><small id="presence"></small>
           </button>
-          <button id="avatar" aria-label="View contact details"></button>
+          <button id="findMessage" aria-label="Search messages">
+            <i data-icon="Search"></i></button
+          ><button id="avatar" aria-label="View contact details"></button>
         </header>
+        <div id="lookup" hidden>
+          <input
+            id="query"
+            type="search"
+            placeholder="Search messages"
+            aria-label="Find in this chat"
+          />
+          <output id="matchCount"></output>
+          <button id="prev" aria-label="Previous result">
+            <i data-icon="ChevronUp"></i>
+          </button>
+          <button id="next" aria-label="Next result">
+            <i data-icon="ChevronDown"></i>
+          </button>
+          <button id="closeSearch" aria-label="Close search">
+            <i data-icon="X"></i>
+          </button>
+        </div>
         <div hidden id="history">
           <button id="older">Earlier messages</button>
           <div id="messages"></div>
@@ -168,6 +238,15 @@
         <button hidden id="jump" aria-label="Latest message">
           <i data-icon="ArrowDown"></i>
         </button>
+        <div id="quoteBar" hidden>
+          <i data-icon="Reply"></i>
+          <div>
+            <strong id="replyName"></strong><em id="replyText" dir="auto"></em>
+          </div>
+          <button id="cancelQuote" aria-label="Cancel reply or edit">
+            <i data-icon="X"></i>
+          </button>
+        </div>
         <div id="tray" hidden>
           <img alt="Attachment preview" id="thumb" /><span>Photo ready</span
           ><button aria-label="Remove photo" id="remove">
@@ -178,7 +257,7 @@
         <form hidden id="composer">
           <input id="picker" hidden type="file" accept="image/*" />
           <button type="button" id="attach" aria-label="Attach photo">
-            <i data-icon="ImagePlus"></i>
+            <i data-icon="Paperclip"></i>
           </button>
           <textarea
             rows="1"
@@ -210,7 +289,9 @@
             <i data-icon="X"></i>
           </button>
         </header>
-        <ion-toggle mode="ios" id="proxy">Use a WebSocket proxy</ion-toggle>
+        <label class="switch"
+          >Use a WebSocket proxy<input type="checkbox" role="switch" id="proxy"
+        /></label>
         <p id="explain">Connect directly to Telegram from this device.</p>
         <input
           hidden
@@ -252,6 +333,12 @@
           </div>
         </div>
         <button class="primary" id="resume">Message</button>
+        <div id="chatTools" hidden>
+          <button id="pin"><i data-icon="Pin"></i><span>Pin chat</span></button
+          ><button id="mute">
+            <i data-icon="BellOff"></i><span>Mute</span>
+          </button>
+        </div>
         <div id="gallery">
           <h4>Shared photos</h4>
           <div id="tiles"></div>
@@ -306,6 +393,21 @@
       >
         <i data-icon="X"></i>
       </button>
+    </div>
+    <div id="menu" class="veil" hidden>
+      <section
+        id="actionsSheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Message actions"
+      >
+        <div id="react"></div>
+        <button id="reply"><i data-icon="Reply"></i>Reply</button>
+        <button id="copy"><i data-icon="Copy"></i>Copy text</button>
+        <button id="editText"><i data-icon="SquarePen"></i>Edit</button>
+        <button id="deleteText"><i data-icon="Trash2"></i>Delete for me</button>
+        <button id="cancelMenu">Cancel</button>
+      </section>
     </div>
     <div id="notice" role="alert" hidden></div>
     <script type="module" src="./app.js"></script>
