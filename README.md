@@ -1,0 +1,27 @@
+# Feathergram
+
+An independent, unofficial Telegram web client for small screens. This early preview targets iPhone 7 on iOS 15.8 and includes a desktop split view. No affiliation with Telegram.
+
+## Try it
+Choose **Explore demo chats** for an offline conversation simulation after the page loads. Demo messages disappear on reload.
+
+For a real session, use a trusted HTTPS installation. Register your own application under [Telegram API development tools](https://my.telegram.org/apps) and follow the [Telegram API Terms](https://core.telegram.org/api/terms). Choose **Sign in with Telegram**, enter your app ID and hash, then your international phone number. Follow Telegram's code and two-step verification prompts. Telegram may deliver codes to an existing session and may restrict delivery to third-party apps.
+
+The app configuration is in localStorage. The mtcute session and peer data use IndexedDB. Anyone controlling this site or browser could access them. Use a dedicated origin, secure your hosting account and never share credentials. **Start over** clears app configuration only. Use **Sign out** to end a session. If unavailable, revoke access in Telegram under Settings → Devices and clear site data. Never use a shared device.
+
+## Scope
+- Load dialogs in groups of 20 and search loaded names. Fetch 25 messages when opening a conversation, with manual history paging up to about 150 visible messages.
+- Send text and handle incoming messages while connected. No automatic media downloads. No secret chats, attachment viewer, notifications or full unread synchronization. The interface does not mark conversations read.
+- The static host distributes code. The browser connects directly to Telegram via mtcute WebSockets by default. A blocked phone network can prevent this. The optional Worker relays encrypted frames. It can observe connection metadata.
+- Tested with Chromium at 320, 375 and 1280 pixels. The smoke test intercepts the WebSocket constructor before login. Real account access, iOS hardware and Cloudflare deployment still need validation.
+
+## Build and host
+Use Node 22.12+ or 24 and npm. Run `npm ci`, `npm run build` and `npm test`. Set CHROMIUM to a local browser executable if it is outside /usr/bin/chromium. Use `npm run dev` for local development.
+
+Upload only the contents of dist to an empty HTTPS document root. Serve .wasm with application/wasm, enable compression and revalidate index.html on each visit. Keep a strict boundary between the client and other hosted scripts. Do not embed private API credentials into the bundle.
+
+## Optional Cloudflare Worker
+1. In Workers & Pages create a Worker and open Edit code. Replace the starter code with [worker.js](worker.js).
+2. Under Settings → Variables and Secrets add a text variable named APP_ORIGIN containing your exact HTTPS origin without a trailing slash. For the initial deployment use `https://telejram.jx3.ir`. Deploy.
+3. On the welcome screen open **Connection settings**. Enter the Worker hostname only, for example `example.account.workers.dev`, then **Save connection**. Clear it and save to restore direct mode. No rebuild is needed.
+4. A normal HTTP request should return 403. Test the WebSocket upgrade from your app with a test account. This Worker only allows the five configured Telegram data centers. Origin checks are not authentication. Configure traffic limits and monitor usage. Do not log frames or session details.

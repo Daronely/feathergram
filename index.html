@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><meta name="theme-color" content="#f5f8ff" /><title>Feathergram</title
+  ><link rel="stylesheet" href="./style.css" />
+  <body>
+    <section id="welcome">
+      <article>
+        <svg viewBox="0 0 100 100" width="86" aria-hidden="true">
+          <defs>
+            <linearGradient id="sky" x2=".7" y2="1">
+              <stop stop-color="#54cde2" />
+              <stop offset="1" stop-color="#2858e9" />
+            </linearGradient>
+          </defs>
+          <rect width="100" height="100" rx="31" fill="url(#sky)" />
+          <path
+            fill="white"
+            d="M24 79Q33 24 78 21L68 41 49 49 64 47Q53 66 34 65L29 79Z"
+          />
+          <path fill="#87dbff" d="M29 69L62 36 34 65Z" />
+        </svg>
+        <h1>Feathergram</h1>
+        <p id="intro">
+          A lightweight, unofficial Telegram client.<br />Text first. No
+          automatic media downloads.
+        </p>
+        <div id="actions">
+          <button id="login" class="primary">Sign in with Telegram</button
+          ><button id="demo">Explore demo chats</button>
+        </div>
+        <form id="setup" hidden>
+          <p>
+            Enter your own app credentials from
+            <a
+              href="https://my.telegram.org/apps"
+              target="_blank"
+              rel="noreferrer"
+              >my.telegram.org</a
+            >. They stay in this browser.
+          </p>
+          <input
+            required
+            aria-label="API ID"
+            placeholder="API ID"
+            inputmode="numeric"
+            pattern="[1-9][0-9]{1,9}"
+          /><input
+            required
+            aria-label="API hash"
+            placeholder="API hash"
+            type="password"
+            autocomplete="off"
+            pattern="[a-fA-F0-9]{32}"
+          /><button class="primary">Continue</button>
+        </form>
+        <form hidden id="auth">
+          <label id="prompt"></label><input required id="value" /><button
+            class="primary"
+          >
+            Continue
+          </button>
+        </form>
+        <p role="status" id="status"></p>
+        <button hidden id="cancel">Start over</button>
+        <details>
+          <summary>Connection settings</summary>
+          <form id="network">
+            <label
+              >Optional trusted Worker hostname<input
+                placeholder="name.account.workers.dev"
+                id="relay"
+                autocapitalize="none"
+                pattern="[a-z0-9.\-]+\.workers\.dev" /></label
+            ><button>Save connection</button>
+          </form>
+        </details>
+        <small
+          >Use a trusted device. Your session stays here until you sign out or
+          clear site data.</small
+        >
+      </article>
+    </section>
+    <main hidden>
+      <aside>
+        <header>
+          <h2>Chats</h2>
+          <span id="mode"></span><button id="logout">Sign out</button>
+        </header>
+        <input
+          type="search"
+          id="search"
+          placeholder="Search loaded chats"
+          aria-label="Search loaded chats"
+        />
+        <div id="list"></div>
+        <button id="more">Load more chats</button>
+      </aside>
+      <section id="thread">
+        <h3>Select a chat to start messaging</h3>
+        <header hidden>
+          <button id="back">‹ Chats</button><strong id="name"></strong>
+        </header>
+        <div hidden id="history">
+          <button id="older">Earlier messages</button>
+          <div id="messages"></div>
+        </div>
+        <form hidden id="composer">
+          <input
+            id="draft"
+            placeholder="Message"
+            aria-label="Message"
+            maxlength="4096"
+            autocomplete="off"
+            required
+          /><button class="primary">Send</button>
+        </form>
+      </section>
+    </main>
+    <div id="notice" role="alert" hidden></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
