@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 const files = [
-  "apple-touch-icon.png",
+  "feather-touch.png",
   ...readdirSync("dist/assets").map((file) => "assets/" + file),
 ];
 const version = createHash("sha256")

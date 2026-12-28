@@ -18,7 +18,7 @@ The app configuration is in localStorage. The mtcute session and peer data use I
 ## Build and host
 Use Node 22.12+ or 24 and npm. Run `npm ci`, `npm run build` and `npm test`. Set CHROMIUM to a local browser executable if it is outside /usr/bin/chromium. Use `npm run dev` for local development.
 
-Upload apple-touch-icon.png and the assets directory first, then index.html and sw.js from dist to an empty HTTPS document root. Serve .wasm with application/wasm, enable compression and revalidate index.html on each visit. Keep a strict boundary between the client and other hosted scripts. Do not embed private API credentials into the bundle.
+Upload feather-touch.png and the assets directory first, then index.html and sw.js from dist to an empty HTTPS document root. Serve .wasm with application/wasm, enable compression and revalidate index.html on each visit. Keep a strict boundary between the client and other hosted scripts. Do not embed private API credentials into the bundle.
 
 ## Optional Cloudflare Worker
 1. In Workers & Pages create a Worker and open Edit code. Replace the starter code with [worker.js](worker.js).
@@ -36,10 +36,12 @@ For an additional browser check, install Playwright WebKit with `npx playwright-
 
 ## Photos and personalization
 
-Tap the square avatar to edit the name or choose a replacement profile photo. In demo mode all changes stay local. While signed in, Save updates your actual Telegram profile. Photo and name updates use separate Telegram requests. Review the square crop before saving.
+Tap a conversation title or avatar to view its profile, public bio, username and up to 12 photos from the loaded conversation. Tap your own avatar to view your account or open Settings → Edit profile to change your name, bio or photo. In demo mode all changes stay local. While signed in, Save updates your actual Telegram profile. Profile details and photos use separate Telegram requests. Bio editing is disabled if the existing bio cannot be retrieved. Review the square crop before saving.
 
-Select a photo with the image button, check its preview, optionally add text, then tap Send. Supported browser-decodable still photos up to 20 MB are flattened to JPEG with a maximum dimension of 1280 pixels, or a 640-pixel square for portraits. The demo keeps photo bytes in IndexedDB and profile names in localStorage. Clearing demo history also resets the demo profile. In Settings adjust the motion slider or choose a chat background. The emoji picker uses the platform emoji font.
+Select a photo with the image button, check its preview, optionally add text, then tap Send. Supported browser-decodable still photos up to 20 MB are flattened to JPEG with a maximum dimension of 1280 pixels, or a 640-pixel square for portraits. The demo keeps photo bytes in IndexedDB and profile names and bios in localStorage. Clearing demo history also resets the demo profile. In Settings adjust the motion slider or choose a chat background. The emoji picker uses the platform emoji font.
 
 The welcome screen links to [official Telegram Web](https://web.telegram.org/) as an independent alternative. Its session does not transfer to Feathergram. See [Telegram API registration](https://core.telegram.org/api/obtaining_api_id).
 
 Demo scenery comes from Unsplash ([lake](https://images.unsplash.com/photo-1470770841072-f978cf4d019e), [outdoors](https://images.unsplash.com/photo-1552674605-db6ffd4facb5), [coffee](https://images.unsplash.com/photo-1442512595331-e89e73853f31), [road](https://images.unsplash.com/photo-1500530855697-b586d89ba3ee), [sunset](https://images.unsplash.com/photo-1470252649378-9c29740c9fa8)). It is bundled in the static build.
+
+The active chat header shows incoming Telegram typing, recording and upload events. In demo mode a simulated typing indicator appears briefly after sending. No typing status is sent to other users. Motion follows the slider and the system reduced-motion preference.

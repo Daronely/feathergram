@@ -52,10 +52,21 @@ try {
     assert.equal(await p.locator("#list .row:visible").count(), 1);
     await p.click("#list .row:visible");
     await fits();
+    await p.click("#peerName");
+    await p.waitForSelector("#card");
+    assert.equal(await p.textContent("#cardName"), "Maya Chen");
+    assert.match(await p.textContent("#about"), /hikes/);
+    await p.click("#cardImage");
+    await p.waitForSelector("#viewer");
+    await p.click("#dismiss");
+    await p.click("#cardClose");
+    await p.click("#avatar");
+    await p.click("#resume");
     await p.fill("#draft", "<b>Plain text</b>");
     await p.click("#send");
     assert.equal(await p.locator(".bubble").count(), 4);
     assert.equal(await p.locator(".bubble b").count(), 0);
+    assert.equal(await p.locator(".typing i").count(), 3);
     await p.click("#back");
     await p.click("#list .row:visible");
     assert.equal(await p.locator(".bubble").count(), 4);
@@ -105,6 +116,8 @@ try {
       await p.click("[data-theme=peach].choice");
       await p.click("#edit");
       await p.fill("#first", "River");
+      await p.fill("#bio", "سلام 🌷");
+      assert.match(await p.textContent("#remaining"), /70/);
       await p.setInputFiles("#portrait", "scenery/lake.jpg");
       await p.waitForSelector('#editFace img[src^="blob:"]');
       await p.click("#save");
@@ -122,6 +135,13 @@ try {
       await p.waitForSelector('#myPhoto img[src^="blob:"]');
       assert.equal(await p.locator("#myName").textContent(), "River Parker");
       assert.equal(await p.inputValue("#intensity"), "20");
+      await p.click("#myPhoto");
+      assert.equal(await p.textContent("#about"), "سلام 🌷");
+      await p.click("#resume");
+      assert.equal(await p.inputValue("#bio"), "سلام 🌷");
+      await p.fill("#bio", "discard me");
+      await p.click("#discard");
+      assert.equal(await p.textContent("#myBio"), "سلام 🌷");
       await p.context().setOffline(false);
     }
     await p.click("[data-tab=settings]");

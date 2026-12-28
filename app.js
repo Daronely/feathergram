@@ -133,6 +133,9 @@ async function connect(config) {
       invalidCodeCallback: () => warn("Incorrect code or password. Try again."),
     });
     client.onNewMessage.add(receive);
+    client.onUserTyping.add((update) => {
+      if (update.userId !== me.id) showTyping(update.chatId, update.status);
+    });
     iterator = client.iterDialogs({ chunkSize: 20 });
     enter();
   } catch {
@@ -428,6 +431,7 @@ tabs.forEach((btn) => (btn.onclick = () => tab(btn.dataset.tab)));
 ui.new.onclick = () => tab("contacts");
 function leave() {
   if (current) {
+    clearTyping();
     current.entry.draft = ui.draft.value;
     current.entry.distance = distance();
     ui.draft.blur();
@@ -454,13 +458,13 @@ function openChat(entry) {
   }
   ui.avatar.replaceChildren(entry.row.firstChild.cloneNode(true));
   ui.presence.textContent = client
-    ? "Feathergram"
+    ? statusLabel(entry.d.peer)
     : entry.d.peer.emoji
       ? "Group · Demo"
       : entry.row.firstChild.classList.contains("online")
         ? "online"
         : "Demo conversation";
-  current = { entry, seen: new Set() };
+  current = { entry, seen: new Set(), status: ui.presence.textContent };
   entry.row.classList.add("selected");
   ui.name.textContent = entry.name;
   ui.draft.value = entry.draft;
@@ -546,6 +550,7 @@ function receive(m) {
   if (current?.entry !== e || current.seen.has(m.id)) return;
   const h = ui.history,
     follow = m.isOutgoing || h.scrollHeight - h.scrollTop - h.clientHeight < 70;
+  if (!m.isOutgoing) clearTyping();
   const fresh = bubble(m);
   fresh.classList.add("fresh");
   ui.messages.append(fresh);
@@ -617,6 +622,7 @@ ui.composer.onsubmit = async (ev) => {
     if (s.entry.draft.trim() === text) s.entry.draft = "";
     if (current?.entry === s.entry) fitDraft();
     receive(m);
+    if (!client && current === s) showTyping(d.peer.id, "typing", 2600);
   } catch {
     warn("Could not send. Your draft is saved in this tab.");
   } finally {
@@ -711,6 +717,7 @@ document.onkeydown = (e) => {
   if (e.key === "Escape") {
     if (!ui.viewer.hidden) ui.dismiss.click();
     else if (!ui.profile.hidden) ui.discard.click();
+    else if (!ui.details.hidden) ui.cardClose.click();
     else if (!ui.emojis.hidden) ui.smile.click();
     else if (!ui.shade.hidden) ui.close.click();
     else if (current) leave();
@@ -761,10 +768,162 @@ ui.viewer.onclick = () => {
   ui.viewer.hidden = true;
   ui.full.removeAttribute("src");
 };
-ui.avatar.onclick = () => {
-  const img = ui.avatar.querySelector("img");
+const profiles = [
+  ["maya.chen", "Weekend hikes, little cafés & 35mm film. 🌿"],
+  [
+    "",
+    "Sunday mornings on two wheels. Bring water and a helmet!",
+    "12 members",
+  ],
+  ["arman", "برنامه‌نویس و عاشق سفر 🌍"],
+  ["", "Our space for sketches, feedback and new ideas.", "8 members"],
+  ["lilypark", "Flowers, music and good company 🌷"],
+  ["theo.reed", "Always on the move."],
+  ["norakim", "Sunsets are my favorite color. 🌅"],
+  ["", "Coffee walks and local roasters ☕", "24 members"],
+  ["alexhill", "Running my first marathon."],
+  ["zoemiller", "Photographer • Available for portraits"],
+];
+function statusLabel(peer) {
+  if (peer.type !== "user")
+    return peer.membersCount
+      ? peer.membersCount + " members"
+      : peer.type === "channel"
+        ? "Channel"
+        : "Group";
+  return (
+    {
+      online: "online",
+      offline: "offline",
+      recently: "last seen recently",
+      within_week: "last seen this week",
+      within_month: "last seen this month",
+      long_time_ago: "last seen a long time ago",
+      bot: "bot",
+    }[peer.status] || "Telegram"
+  );
+}
+function clearTyping() {
+  if (!current) return;
+  clearTimeout(current.typingTimer);
+  ui.presence.classList.remove("typing");
+  ui.presence.textContent = current.status;
+}
+function showTyping(id, status, ms = 6000) {
+  if (current?.entry.d.peer.id !== id) return;
+  clearTyping();
+  const label = {
+    typing: "typing",
+    record_voice: "recording voice",
+    upload_photo: "sending a photo",
+    upload_video: "sending a video",
+  }[status];
+  if (!label) return;
+  ui.presence.textContent = label;
+  ui.presence.classList.add("typing");
+  for (let i = 0; i < 3; i++) ui.presence.append(node("i"));
+  current.typingTimer = setTimeout(clearTyping, ms);
+}
+let cardId = 0,
+  largePhoto;
+function closeCard() {
+  cardId++;
+  ui.details.hidden = true;
+  ui.tiles.replaceChildren();
+  ui.cardImage.replaceChildren();
+  if (largePhoto) URL.revokeObjectURL(largePhoto);
+  largePhoto = null;
+}
+ui.cardClose.onclick = closeCard;
+ui.details.onclick = (e) => {
+  if (e.target === ui.details) closeCard();
+};
+ui.cardImage.onclick = () => {
+  const img = ui.cardImage.querySelector("img");
   if (img) view(img.src);
 };
+function cardPicture(src, name) {
+  ui.cardImage.disabled = !src;
+  ui.cardImage.replaceChildren(
+    src ? picture(src) : node("span", Array.from(name)[0] || "?"),
+  );
+}
+function openCard(self) {
+  const id = ++cardId;
+  const entry = current?.entry;
+  const peer = self ? me : entry.d.peer;
+  const group = !self && peer.type !== "user";
+  const demo = !client && !self ? profiles[peer.id - 1] : null;
+  const name = self ? ui.myName.textContent : entry.name;
+  const username = client ? peer.username : self ? "jamieparker" : demo[0];
+  ui.cardKind.textContent = self
+    ? "My profile"
+    : group
+      ? "Chat info"
+      : "Profile";
+  ui.cardName.textContent = name;
+  ui.cardStatus.textContent = self
+    ? client
+      ? "Your account"
+      : "Demo account"
+    : demo?.[2] || current.status;
+  ui.handleRow.hidden = !username;
+  ui.handle.textContent = username ? "@" + username : "";
+  ui.aboutLabel.textContent = group ? "Description" : "Bio";
+  ui.about.textContent = self
+    ? profile.bio || "No bio yet"
+    : demo
+      ? demo[1]
+      : "Loading…";
+  ui.resume.textContent = self ? "Edit profile" : "Message";
+  ui.resume.onclick = () => {
+    closeCard();
+    if (self) ui.edit.click();
+    else ui.draft.focus({ preventScroll: true });
+  };
+  cardPicture(self ? profileURL : ui.avatar.querySelector("img")?.src, name);
+  ui.tiles.replaceChildren();
+  if (!self) {
+    for (const img of [...ui.messages.querySelectorAll(".photo img")]
+      .reverse()
+      .slice(0, 12)) {
+      const button = node("button");
+      button.append(picture(img.src, "Shared photo"));
+      button.onclick = () => view(img.src);
+      ui.tiles.append(button);
+    }
+  }
+  ui.gallery.hidden = !ui.tiles.childElementCount;
+  ui.details.hidden = false;
+  ui.card.scrollTop = 0;
+  ui.cardClose.focus({ preventScroll: true });
+  if (!client) return;
+  const full = group
+    ? client.getFullChat(peer.inputPeer)
+    : client.getFullUser(peer.inputPeer);
+  full
+    .then((info) => {
+      if (id !== cardId) return;
+      ui.about.textContent =
+        info.bio || (group ? "No description" : "No public bio");
+      if (group && info.membersCount)
+        ui.cardStatus.textContent = info.membersCount + " members";
+    })
+    .catch(() => {
+      if (id === cardId) ui.about.textContent = "Details unavailable";
+    });
+  if (!self && peer.photo)
+    client
+      .downloadAsBuffer(peer.photo.big)
+      .then((data) => {
+        if (id !== cardId) return;
+        largePhoto = toURL(data);
+        cardPicture(largePhoto, name);
+      })
+      .catch(() => {});
+}
+ui.myPhoto.onclick = () => openCard(true);
+ui.peerName.onclick = ui.avatar.onclick = () => openCard(false);
 function addImage(b, m) {
   const button = node("button", "View photo", "photo");
   button.setAttribute("aria-label", "View photo");
@@ -865,13 +1024,20 @@ function drawProfile(blob) {
   ui.myName.textContent = [profile.first, profile.last]
     .filter(Boolean)
     .join(" ");
+  ui.myBio.textContent = profile.bio || "Add a bio";
   paint(ui.profileFace, profileURL);
   paint(ui.myPhoto, profileURL);
 }
 async function loadProfile() {
   profile = client
     ? { first: me.firstName, last: me.lastName || "" }
-    : state.profile || { first: "Jamie", last: "Parker" };
+    : {
+        first: "Jamie",
+        last: "Parker",
+        bio: "Weekend walks and good coffee 🌿",
+        ...state.profile,
+      };
+  if (client) fetchMyBio(profile);
   drawProfile();
   const original = profile;
   try {
@@ -885,7 +1051,33 @@ function resetChoice() {
   if (chosenURL) URL.revokeObjectURL(chosenURL);
   chosen = chosenURL = null;
 }
-ui.myPhoto.onclick = ui.edit.onclick = () => {
+function bioCount() {
+  ui.remaining.textContent = ui.bio.value.length + " / " + ui.bio.maxLength;
+}
+ui.bio.oninput = bioCount;
+function bindBio() {
+  ui.bio.disabled = profile.bio === undefined;
+  ui.bio.placeholder = ui.bio.disabled
+    ? "Bio unavailable"
+    : "A little about you";
+  ui.bio.value = profile.bio || "";
+  ui.bio.maxLength = Math.max(70, ui.bio.value.length);
+  bioCount();
+}
+async function fetchMyBio(original) {
+  try {
+    const full = await client.getFullUser("me");
+    if (profile !== original) return;
+    profile.bio = full.bio || "";
+    ui.myBio.textContent = profile.bio || "Add a bio";
+    if (!ui.profile.hidden && ui.bio.disabled) bindBio();
+  } catch {
+    if (profile === original) ui.myBio.textContent = "Bio unavailable";
+  }
+}
+ui.edit.onclick = () => {
+  bindBio();
+  if (client && profile.bio === undefined) fetchMyBio(profile);
   resetChoice();
   ui.first.value = profile.first;
   ui.last.value = profile.last;
@@ -894,6 +1086,7 @@ ui.myPhoto.onclick = ui.edit.onclick = () => {
     ? "Saving updates your Telegram account."
     : "Demo profile · Saved only on this device";
   ui.profile.hidden = false;
+  ui.editor.scrollTop = 0;
 };
 ui.change.onclick = () => ui.portrait.click();
 ui.portrait.onchange = async () => {
@@ -922,16 +1115,26 @@ ui.editor.onsubmit = async (e) => {
   if (ui.save.disabled) return;
   const first = ui.first.value.trim(),
     last = ui.last.value.trim();
+  const bio = ui.bio.disabled ? profile.bio : ui.bio.value.trim();
   if (!first) return warn("Enter a first name.");
   ui.save.disabled = ui.change.disabled = ui.discard.disabled = true;
   let nameUpdated = false;
   try {
     if (client) {
-      if (first !== profile.first || last !== profile.last) {
-        me = await client.updateProfile({ firstName: first, lastName: last });
+      if (
+        first !== profile.first ||
+        last !== profile.last ||
+        bio !== profile.bio
+      ) {
+        me = await client.updateProfile({
+          firstName: first,
+          lastName: last,
+          ...(bio !== undefined && bio !== profile.bio ? { bio } : {}),
+        });
         nameUpdated = true;
-        profile = { first, last };
+        profile = { first, last, bio };
         ui.myName.textContent = me.displayName;
+        ui.myBio.textContent = bio || "Add a bio";
       }
       if (chosen)
         await client.setMyProfilePhoto({
@@ -940,21 +1143,23 @@ ui.editor.onsubmit = async (e) => {
         });
     } else {
       if (chosen) await set("profile", await chosen.arrayBuffer(), store);
-      state.profile = { first, last };
+      state.profile = { first, last, bio };
       persist();
     }
-    profile = { first, last };
+    profile = { first, last, bio };
     if (chosen) drawProfile(chosen);
     else {
       ui.myName.textContent = [first, last].join(" ").trim();
       paint(ui.myPhoto, profileURL);
+      ui.myBio.textContent = profile.bio || "Add a bio";
       paint(ui.profileFace, profileURL);
     }
     ui.discard.onclick();
+    warn("Profile saved");
   } catch {
     warn(
       nameUpdated
-        ? "Name saved. Photo update failed."
+        ? "Profile details saved. Photo update failed."
         : "Could not save your profile.",
     );
   } finally {
@@ -978,8 +1183,9 @@ ui.intensity.value =
 ui.intensity.oninput = () => {
   const n = Number(ui.intensity.value);
   document.body.classList.toggle("still", n === 0);
-  document.body.style.setProperty("--duration", 170 + n * 2.7 + "ms");
-  document.body.style.setProperty("--travel", n * 0.48 + "px");
+  document.body.style.setProperty("--duration", 165 + n * 1.65 + "ms");
+  document.body.style.setProperty("--travel", n * 0.32 + "px");
+  document.body.style.setProperty("--spring", String(1 + n * 0.00022));
   ui.amount.textContent = n ? n + "%" : "Off";
   localStorage.setItem("intensity", String(n));
 };

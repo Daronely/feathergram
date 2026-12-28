@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#e2f3ff" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="./feather-touch.png" />
     <link rel="icon" href="./icon.svg" />
     <title>Feathergram</title>
     <link rel="stylesheet" href="./style.css" />
@@ -110,7 +110,8 @@
           <button id="edit" class="group">
             <span id="profileFace"></span
             ><span
-              ><strong id="myName"></strong><small>Edit profile</small></span
+              ><strong id="myName"></strong><small id="myBio" dir="auto"></small
+              ><span class="editLabel">Edit profile</span></span
             ><i data-icon="ChevronRight"></i>
           </button>
           <section class="group">
@@ -155,8 +156,10 @@
           <button id="back" aria-label="Back">
             <i data-icon="ChevronLeft"></i>
           </button>
-          <div><strong id="name"></strong><small id="presence"></small></div>
-          <div id="avatar"></div>
+          <button id="peerName" aria-label="View profile">
+            <strong id="name"></strong><small id="presence"></small>
+          </button>
+          <button id="avatar" aria-label="View contact details"></button>
         </header>
         <div hidden id="history">
           <button id="older">Earlier messages</button>
@@ -223,6 +226,38 @@
         <button class="primary">Save connection</button>
       </form>
     </div>
+    <div id="details" hidden class="veil">
+      <section
+        id="card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cardName"
+      >
+        <header>
+          <span id="cardKind"></span
+          ><button aria-label="Close profile" id="cardClose">
+            <i data-icon="X"></i>
+          </button>
+        </header>
+        <button id="cardImage" aria-label="View full photo"></button>
+        <h2 id="cardName" dir="auto"></h2>
+        <p id="cardStatus"></p>
+        <div class="facts">
+          <div id="handleRow">
+            <small>Username</small><span id="handle"></span>
+          </div>
+          <div>
+            <small id="aboutLabel">Bio</small
+            ><span id="about" dir="auto"></span>
+          </div>
+        </div>
+        <button class="primary" id="resume">Message</button>
+        <div id="gallery">
+          <h4>Shared photos</h4>
+          <div id="tiles"></div>
+        </div>
+      </section>
+    </div>
     <div id="profile" hidden class="veil">
       <form
         id="editor"
@@ -251,6 +286,16 @@
           aria-label="Last name"
           maxlength="64"
         />
+        <label class="bioLabel" for="bio"
+          >Bio <output id="remaining"></output
+        ></label>
+        <textarea
+          id="bio"
+          dir="auto"
+          rows="2"
+          placeholder="A little about you"
+          maxlength="70"
+        ></textarea>
         <p id="scope"></p>
       </form>
     </div>
